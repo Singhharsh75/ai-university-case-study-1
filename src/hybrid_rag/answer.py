@@ -24,6 +24,12 @@ class Answer:
     citations: list[dict] = field(default_factory=list)
     llm_error: str = ""  # set when the LLM path failed and this answer is the extractive degrade
     guard_reason: str = ""  # set when the answer-time guard replaced the answer with an escalation
+    cache_hit: bool = False
+    cache_kind: str = ""            # exact | semantic | semantic+verified
+    cache_similarity: float = 0.0
+    cache_age_s: float = 0.0
+    verifier_cost: float = 0.0      # cost of the yes/no check that confirmed (or rejected) a cached answer
+    cache_saved_usd: float = 0.0    # what the cached answer originally cost: spend avoided by this hit
 
 
 def build_answer(result: RetrievalResult) -> Answer:

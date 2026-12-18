@@ -330,7 +330,7 @@ WIKI = [
         ("Why isolate cameras", ["Cameras should not be able to reach office computers or the internet directly."]),
         ("Recommended layout", bullets(["VLAN 10: office", "VLAN 20: cameras (untagged on the camera ports)", "VLAN 30: guest"])),
         ("Steps", steps(["Create the three VLANs under Switch, then VLANs.", "Set the camera ports to VLAN 20 untagged.", "On the router, create a rule that allows the recorder to reach VLAN 20 and blocks everything else."])),
-        ("Loop protection", ["Enable loop detection so that a mistaken patch cable blocks the port instead of the whole network."]),
+        ("Loop protection", ["Enable loop detection so that a mistaken patch cable blocks the port instead of the whole network.", "Leave it on after the installation is finished, because loops usually appear months later when someone adds a cable."]),
     ], ["KB-0529 PoE budget planning"]),
 
     ("KB-0733", "Remote access and security hardening", "all Nimbus Edge products", [
@@ -343,7 +343,7 @@ WIKI = [
     ("KB-0815", "Warranty and RMA process", "all Nimbus Edge products", [
         ("Coverage", ["Hardware is covered for 3 years from the purchase date. Batteries are covered for 1 year."]),
         ("Start a return", steps(["Open a case in the portal and attach the event log.", "Quote the serial number and the part numbers involved.", "Print the return label."])),
-        ("What is not covered", ["Damage from liquids, lightning or use outside the operating temperature."]),
+        ("What is not covered", ["Damage from liquids, lightning or use outside the operating temperature.", "Units whose seals or labels were removed by anyone other than our service staff are also excluded."]),
         ("Turnaround", ["A replacement ships within 2 working days of receiving the unit."]),
     ], ["KB-0207 Thermal protection and blower or fan module replacement"]),
 

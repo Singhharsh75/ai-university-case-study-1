@@ -1,6 +1,6 @@
 # Measured results: Hybrid RAG vs GraphRAG on the Nimbus Edge questions
 
-Generated 2026-12-18 06:22 by `python -m graph_rag.kb_eval`. Settings are the defaults; GraphRAG weights are untuned.
+Generated 2026-12-18 06:53 by `python -m graph_rag.kb_eval`. Settings are the defaults; GraphRAG weights are untuned.
 
 - Graph questions: hybrid found the source in **0/6**, GraphRAG in **6/6** (found by GraphRAG only: 6).
 - Control and abstain questions answered correctly by both: **4/4**.

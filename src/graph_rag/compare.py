@@ -38,12 +38,17 @@ SPEC = [
     ("Speed", "lat_p99", "Retrieval latency P99", "99th percentile", "measured", True, "ms"),
     ("Speed", "qps_1", "Throughput, 1 thread (QPS)", "retrievals per second, sequential", "measured", False, "qps"),
     ("Speed", "qps_4", "Throughput, 4 threads (QPS)", "retrievals per second, 4 concurrent callers", "measured", False, "qps"),
+    ("Answer text", "wer_extractive", "Word error rate, extractive answers", "word edits vs a reference answer / reference words; lower is better; punishes quoting a whole chunk", "labelled", True, "rate"),
     ("Faithfulness (LLM run)", "groundedness_avg", "Groundedness score", "answer sentences supported by the cited source", "proxy", False, "rate"),
     ("Faithfulness (LLM run)", "citation_accuracy_avg", "Citation accuracy", "cited sentences backed by the chunk they cite", "proxy", False, "rate"),
     ("Faithfulness (LLM run)", "faithful_rate", "Faithful rate", "answers consistent with the sources (not 'true')", "proxy", False, "rate"),
     ("Faithfulness (LLM run)", "hallucination_rate", "Hallucination rate", "answers flagged as possibly unsupported", "proxy", True, "rate"),
     ("Faithfulness (LLM run)", "decision_accuracy", "Decision accuracy", "answered or escalated as the golden set expects", "labelled", False, "rate"),
     ("Faithfulness (LLM run)", "fallback_rate", "Fallback rate", "LLM answers served by the fallback model", "measured", True, "rate"),
+    ("Faithfulness (LLM run)", "wer_avg", "Word error rate, LLM answers", "word edits vs a reference answer; a correct answer phrased differently still scores badly", "labelled", True, "rate"),
+    ("Cost and latency (LLM run)", "ttft_p50", "First-token latency P50", "time to the first streamed token", "measured", True, "ms"),
+    ("Cost and latency (LLM run)", "ttft_p95", "First-token latency P95", "95th percentile", "measured", True, "ms"),
+    ("Cost and latency (LLM run)", "tokens_per_s_avg", "Generation speed (tokens/s)", "output tokens per second after the first token", "measured", False, "qps"),
     ("Cost and latency (LLM run)", "latency_p95_ms", "End-to-end latency P95", "question to validated answer", "measured", True, "ms"),
     ("Cost and latency (LLM run)", "tokens_in", "Tokens in (total)", "prompt tokens for the 10 questions", "measured", True, "num"),
     ("Cost and latency (LLM run)", "tokens_out", "Tokens out (total)", "completion tokens for the 10 questions", "measured", True, "num"),
@@ -61,8 +66,8 @@ def measure_retrieval(retriever, golden: list[dict] | None = None, repeats: int 
                         "qps_1": bench["qps"][1], "qps_4": bench["qps"][4]}, "items": items}
 
 
-def measure_generation(retriever, chain, golden: list[dict] | None = None) -> dict:
-    m, rows = evaluate_generation(retriever, golden or load_golden(), chain)
+def measure_generation(retriever, chain, golden: list[dict] | None = None, stream: bool = False) -> dict:
+    m, rows = evaluate_generation(retriever, golden or load_golden(), chain, stream=stream)
     return {"metrics": m, "rows": rows}
 
 
@@ -157,7 +162,7 @@ def main(argv: list[str]) -> int:
         from dotenv import load_dotenv
         load_dotenv(ROOT / ".env")
         chain = build_default_chain()
-        g1, g2 = measure_generation(v1r, chain, golden), measure_generation(v2r, chain, golden)
+        g1, g2 = measure_generation(v1r, chain, golden, stream=True), measure_generation(v2r, chain, golden, stream=True)
     rows = build_rows(v1, v2, g1, g2)
     md = to_markdown(rows, per_question(v1, v2, g1, g2), make_meta(v1r, v2r, golden))
     out = ROOT / "docs" / "comparison.md"

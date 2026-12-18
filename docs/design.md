@@ -140,6 +140,23 @@ Two kinds, kept apart on purpose (also explained in the developer tab):
 - **How to read that result honestly:** the data, the question wording and two graph rules (model names are not codes; hop sources come from the wider candidate pool) were adjusted while looking at these same questions, so 6/6 shows the mechanism works end to end; it is not independent evidence. Held-out questions written after the fact are the real test. The set is tiny and synthetic.
 - The Developer tab can switch the active knowledge base; customers cannot.
 
+## 8c. Semantic response cache (built, tests written but not run)
+`src/hybrid_rag/cache.py`. Goal: quick answers for repeated and paraphrased questions without ever serving a stale or wrong one.
+- **Modes** (Developer tab): Exact; Semantic (local MiniLM cosine >= threshold, default 0.90); Semantic + LLM verify (cosine >= 0.80, then a cheap model must answer YES; any error or unclear reply is NO).
+- **Guards, all required for a non-identical question:** (1) entity: error codes, numbers, versions, product words and negations must be the same set, because embeddings put "E-1042" and "E-1077", "10 seconds" and "15 seconds", "reset" and "do not reset" almost on top of each other; (2) context: every chunk the cached answer cited must be in the new question's retrieved results with the same id (the id carries the document version), so a document edit, version bump, quarantine, access change, rollback or pipeline switch invalidates entries automatically; (3) config: same knowledge base, pipeline, models, temperature, max tokens, prompt version and access tier.
+- **Stored only if** the answer passed citation validation, the output sanitiser and the faithfulness proxy, did not come from the fallback model, and used only public non-quarantined chunks. Never stored: escalations, abstentions, extractive degrades, hallucination-flagged answers.
+- **Bypassed:** while a primary outage is simulated (so the demo cannot be hidden) and in the golden/comparison LLM runs (they measure the model).
+- **Shown:** hits by kind, misses, guard rejections with reasons, verifier calls and cost, tokens and cost saved, median hit vs miss latency, entries, evictions. Cache hits are excluded from faithfulness averages (one model answer must not count many times) but included in latency percentiles; they cost $0.
+- **Limits:** in memory only (a restart clears it); exact entity words are lexical, so a paraphrase that changes a product word (for example "my gateway" for "my router") is a miss, which is the safe direction; the verifier model costs a little per candidate.
+
+## 8d. Latency, throughput and answer-text metrics (built, tests written but not run)
+- **First-token latency:** opt-in "stream LLM answers" in the Developer tab. The stream is consumed internally and the customer still sees the whole validated answer (citations are checked on the full text). A failure mid-stream discards the partial text and falls back. Extractive answers and cache hits have no model token to time, so they report n/a here; their latency is the overall latency.
+- **Generation speed:** output tokens divided by the time after the first token (needs streaming). **Overall latency:** P50, P95, P99. **Throughput:** retrieval QPS at 1 and 4 threads (free benchmark in the comparison table).
+- **Word error rate:** `metrics.word_error_rate` against `reference_answer` in the golden set (8 answerable items; questions and expected sources unchanged). It is strict and wording-sensitive: a correct answer phrased differently scores badly, and an extractive answer quoting a whole chunk can exceed 1.0. Use it to compare versions on the same references, not as a quality score.
+
+## 7e. Embedder A/B (tool written, NOT run)
+`PYTHONPATH=src python3 -m hybrid_rag.ab_embedder` compares the hashing placeholder with MiniLM (cached locally, offline, free), re-tunes the dense threshold per embedder on the golden set plus a 45-query probe set, and writes `docs/embedder_ab.md` with the adoption rule applied literally. It changes no default. The probe queries were also used to choose the keyword-coverage gate, so they flatter the current setup.
+
 ## 8. Cost, latency, and availability (planned, not built)
 - Query triage: basic product questions go to a cheap model; knowledge questions go through retrieval.
 - Response cache for repeated customer questions.

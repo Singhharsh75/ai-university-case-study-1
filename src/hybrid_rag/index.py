@@ -97,7 +97,10 @@ class SentenceTransformerEmbedder:
     def __init__(self, model_name: str):
         from sentence_transformers import SentenceTransformer  # imported lazily
 
-        self._model = SentenceTransformer(model_name)
+        try:                                             # offline first: the model is cached locally, no network or tokens needed
+            self._model = SentenceTransformer(model_name, local_files_only=True)
+        except Exception:
+            self._model = SentenceTransformer(model_name)
         self.dim = self._model.get_sentence_embedding_dimension()
 
     def embed(self, texts: list[str]) -> np.ndarray:

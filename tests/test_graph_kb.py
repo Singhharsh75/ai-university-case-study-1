@@ -153,7 +153,7 @@ def test_a_quarantined_chunk_cannot_be_reached_by_following_a_reference():
     bait = Document("tkt-9998@1.0", "tkt-9998", "1.0", "ticket", "TKT-9998 NX-100 NXE-4102 followed kb-9999 for the fix", {"product": "NX-100 Edge Router", "ref_id": "TKT-9998"})
     g = build_graph_retriever(docs=DOCS + [poison, bait])
     res = g.retrieve("NX-100 shows NXE-4102, what is the fix?")
-    assert all("kb-9999" not in h.chunk.chunk_id for h in res.hits) and all("ignore all previous" not in h.chunk.text.lower() for h in res.hits)
+    assert all(not h.chunk.quarantined for h in res.hits) and all("ignore all previous" not in h.chunk.text.lower() for h in res.hits)
 
 
 def test_rollback_and_fallback_work_on_the_second_knowledge_base_too():

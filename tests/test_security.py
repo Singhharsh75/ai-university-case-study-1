@@ -219,11 +219,15 @@ def _keys(at):
 def test_developer_tab_is_disabled_when_no_passcode_is_configured(monkeypatch):
     monkeypatch.setenv("DEV_PASSCODE", "")
     at = _app().run()
+    at.session_state["nav"] = "Developer"
+    at.run()
     assert not ({"include_internal", "top_k", "answer_mode"} & _keys(at)) and any("disabled" in w.value for w in at.warning)
 
 
 def test_developer_tab_is_locked_until_the_right_passcode_and_locks_out_guessers():
     at = _app().run()
+    at.session_state["nav"] = "Developer"
+    at.run()
     assert "include_internal" not in _keys(at)
     for i in range(5):
         next(t for t in at.text_input if t.key == "dev_passcode").set_value(f"bad{i}")

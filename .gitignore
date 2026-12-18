@@ -4,3 +4,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 second-brain/.obsidian/workspace*.json
+
+# uploaded documents and per-session state (original files, records, conversations, settings)
+data/uploads/
+data/sessions/
