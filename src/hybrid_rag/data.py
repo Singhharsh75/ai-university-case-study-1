@@ -14,6 +14,8 @@ from .corpus import Document
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 VAULT_DIR = DATA_DIR / "knowledge_vault"
+KB_DIR = DATA_DIR.parent / "docs" / "knowledge_base"     # graph demo knowledge base: linked manuals, wiki articles, tickets
+NON_DOCUMENTS = {"README.md", "test_questions.md", "RESULTS.md"}
 _FRONT = re.compile(r"\A---\n(.*?)\n---\n(.*)\Z", re.S)
 _REQUIRED = ("doc_id", "doc_family", "version", "source_type")
 
@@ -36,8 +38,16 @@ def parse_vault_file(path: Path) -> Document:
 
 def load_documents(vault: Path | None = None) -> list[Document]:
     root = vault or VAULT_DIR
-    return [parse_vault_file(p) for p in sorted(root.rglob("*.md")) if p.name != "README.md"]
+    return [parse_vault_file(p) for p in sorted(root.rglob("*.md")) if p.name not in NON_DOCUMENTS]
 
 
 def load_golden(path: Path | None = None) -> list[dict]:
     return json.loads((path or DATA_DIR / "golden_set.json").read_text())
+
+
+def load_kb_documents() -> list[Document]:
+    return load_documents(KB_DIR)
+
+
+def load_graph_questions(path: Path | None = None) -> list[dict]:
+    return json.loads((path or KB_DIR / "graph_questions.json").read_text())

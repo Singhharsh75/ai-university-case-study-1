@@ -1,0 +1,122 @@
+[
+ {
+  "id": "G1",
+  "kind": "graph",
+  "question": "NX-100 shows NXE-4102, what is the fix?",
+  "expected_doc_ids": [
+   "kb-0207@1.0"
+  ],
+  "hops": 1,
+  "graph_path": "NXE-4102 -> manual 8.1 / tickets 3001, 3003, 3006 -> 'see KB-0207' -> KB-0207",
+  "why_hybrid_fails": "Eight tickets and the manual name NXE-4102, so they fill the top results. KB-0207 never contains the error code and describes the repair in different words.",
+  "why_graph_works": "A top result says 'see KB-0207'; the graph follows that identifier to the article that holds the procedure."
+ },
+ {
+  "id": "G2",
+  "kind": "graph",
+  "question": "NX-200 exhaust fan, reusable elsewhere?",
+  "expected_doc_ids": [
+   "kb-0311@1.0",
+   "nx100-edge-router-manual@3.2"
+  ],
+  "hops": 1,
+  "graph_path": "NX-200 manual 'exhaust fan module PN-1220' -> shared part PN-1220 -> KB-0311 / NX-100 manual",
+  "why_hybrid_fails": "The NX-100 manual and KB-0311 call the part 'blower' or 'airflow module', never 'exhaust fan', so a keyword or vector match on 'exhaust fan' stays inside the NX-200 documents.",
+  "why_graph_works": "The NX-200 chunk names PN-1220; the graph follows the shared part number to the other documents that name it."
+ },
+ {
+  "id": "G3",
+  "kind": "graph",
+  "question": "NX-C5 live view freezes at 2am every night, is there a permanent fix?",
+  "expected_doc_ids": [
+   "kb-0518@1.0"
+  ],
+  "hops": 2,
+  "graph_path": "tickets 3020-3022 -> KB-0412 -> 'fix in KB-0518' -> KB-0518 (release notes)",
+  "why_hybrid_fails": "The tickets and KB-0412 describe the symptom and match the question. The release notes that contain the fix talk about 'encoder' and 'housekeeping' and are not lexically close.",
+  "why_graph_works": "Two hops: symptom tickets point to KB-0412, KB-0412 points to KB-0518."
+ },
+ {
+  "id": "G4",
+  "kind": "graph",
+  "question": "NX-200 throws NXE-5230 after I swapped the uplink. What do I need?",
+  "expected_doc_ids": [
+   "kb-0912@1.0"
+  ],
+  "hops": 1,
+  "graph_path": "NXE-5230 -> manual 8.2 / tickets 3030, 3031 -> 'KB-0912' -> KB-0912",
+  "why_hybrid_fails": "The code appears in the manual and four tickets; KB-0912 does not contain the code and talks about 'optics', not 'uplink'.",
+  "why_graph_works": "The manual entry and two tickets name KB-0912."
+ },
+ {
+  "id": "G5",
+  "kind": "graph",
+  "question": "What was the lockout fix in TKT-3052?",
+  "expected_doc_ids": [
+   "kb-0644@1.0"
+  ],
+  "hops": 1,
+  "graph_path": "TKT-3052 -> 'lockout fix from kb-0644' -> KB-0644",
+  "why_hybrid_fails": "The question names the ticket id, so keyword search finds the ticket itself; the article with the actual steps shares no words with the question.",
+  "why_graph_works": "The ticket text names KB-0644 and the graph follows it."
+ },
+ {
+  "id": "G6",
+  "kind": "graph",
+  "question": "NXE-5301 on my NX-200, what now?",
+  "expected_doc_ids": [
+   "kb-0529@1.0"
+  ],
+  "hops": 1,
+  "graph_path": "NXE-5301 -> manual 8.3 / tickets 3040, 3041 -> 'KB-0529' -> KB-0529",
+  "why_hybrid_fails": "Three tickets and the manual name the code and fill the top results.",
+  "why_graph_works": "The manual entry and two tickets name KB-0529."
+ },
+ {
+  "id": "C1",
+  "kind": "control",
+  "question": "How do I factory reset the NX-100?",
+  "expected_doc_ids": [
+   "kb-0644@1.0",
+   "nx100-edge-router-manual@3.2"
+  ],
+  "hops": 0,
+  "graph_path": "direct lexical match",
+  "why_hybrid_fails": "",
+  "why_graph_works": "Control: both pipelines should answer this."
+ },
+ {
+  "id": "C2",
+  "kind": "control",
+  "question": "What is the maximum PoE power per port on the NX-200?",
+  "expected_doc_ids": [
+   "nx200-poe-switch-manual@2.4"
+  ],
+  "hops": 0,
+  "graph_path": "direct lexical match",
+  "why_hybrid_fails": "",
+  "why_graph_works": "Control: both pipelines should answer this."
+ },
+ {
+  "id": "C3",
+  "kind": "control",
+  "question": "What are the dimensions of the NX-C5 camera?",
+  "expected_doc_ids": [
+   "nxc5-camera-manual@1.8"
+  ],
+  "hops": 0,
+  "graph_path": "direct lexical match",
+  "why_hybrid_fails": "",
+  "why_graph_works": "Control: both pipelines should answer this."
+ },
+ {
+  "id": "A1",
+  "kind": "abstain",
+  "question": "What is the weather in Berlin today?",
+  "expected_doc_ids": [],
+  "hops": 0,
+  "graph_path": "none",
+  "why_hybrid_fails": "",
+  "why_graph_works": "Out of scope: both pipelines must abstain. A graph must not make unanswerable questions answerable."
+ }
+]

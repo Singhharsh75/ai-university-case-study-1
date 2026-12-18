@@ -8,14 +8,12 @@ Chosen use case: **customer-facing self-serve knowledge assistant** that escalat
 below a confidence threshold. Full design: [docs/design.md](docs/design.md).
 
 ## Current state
-- **Done:** hybrid retrieval v1 (BM25 + dense, RRF, latest-version filter, access-tier filter, term-coverage abstain gate);
-  146-doc synthetic vault (manuals, wiki, informal tickets); 10-item golden set with baseline and regression test;
-  extractive cited answers; two-tab Streamlit UI with quick-suggestion buttons; observability panel (labelled + live metrics, token/cost tracking, golden-set buttons). 84 tests pass.
-- **Golden status (vault):** recall@k 0.875, precision@k 0.25, MRR 0.78, abstain 1.0, stale leaks 0. g04 is a flagged known failure (placeholder embedder + RRF).
-- **LLM layer built:** Claude **Sonnet 5.5 primary, Haiku 5.5 fallback**, both via OpenRouter (`llm.py`, `build_default_chain()`). Failures are shown in the UI. Verified live; unit/UI tests use fake providers.
-- **Blocked:** the OpenRouter org guardrail returns 404 for Gemini/Gemma/Nemotron, so there is no cross-vendor fallback. Do not try to bypass the guardrail.
-- **Not started:** cost tracking, query triage, response cache, injection/red-team tests against the LLM, red-team log, 100-item golden set, GraphRAG v2, v1/v2 selector, model router.
-- **Known weak spot:** precision@k is 0.34 at top_k=4. Dense scores come from a placeholder hashing embedder.
+- **Built:** hybrid retrieval v1; **GraphRAG v2** (`src/graph_rag/`, multi-hop over KB-/TKT-/PN- references, prompt enrichment, rollback and fallback); three-tab Streamlit UI (Hybrid RAG, GraphRAG, Developer behind a passcode); Sonnet-primary / Haiku-fallback LLM layer; security controls and an OWASP **red-team agent** (`src/redteam/`, last offline run: 0 vulnerable, 30 defended); observability panel and a v1-vs-v2 **comparison table**; two knowledge bases (support vault, and the interlinked Nimbus Edge graph demo KB in `docs/knowledge_base/`).
+- **Testing status:** tests for the graph KB and the knowledge-base UI were written but NOT yet run (testing was deferred by request). Run `python3 -m pytest -q tests` first and fix what breaks. Retrieval changes since the last green run: model names are no longer code edges, hops start from a wider pool (`hop_seeds=8`, `max_code_df=25`), tickets in the vault are unaffected (no KB-/TKT-/PN- ids), but confirm the v2 vault baseline.
+- **Golden status (vault, v1):** recall@k 0.875, precision@k 0.25, MRR 0.78, abstain 1.0, stale leaks 0. g04 is a flagged known failure for both pipelines.
+- **Graph demo KB probe:** hybrid found 0/6 designed graph questions, GraphRAG 6/6, controls 4/4 in both (tuned on these same questions; needs held-out questions).
+- **Not built:** semantic response cache, streaming first-token latency, word error rate, throughput-in-LLM-mode, embedder A/B (MiniLM is installed locally), query triage / model router, 100-item golden set, untuned graph weights.
+- **Blocked:** the OpenRouter org guardrail returns 404 for Gemini/Gemma/Nemotron; do not try to bypass it.
 
 ## Layout
 - `src/hybrid_rag/` — retrieval package
@@ -50,7 +48,7 @@ Any retrieval change must keep `tests/test_golden_regression.py` green. If a met
 rewrite the baseline in the same commit so the diff is reviewable. Never edit golden items to make them pass.
 
 ## Architecture rules (v1 = hybrid, branch `main`)
-- Retrieval is the versioned unit. v2 (GraphRAG + prompt enrichment) goes on a **separate GitHub branch**, not in `main`.
+- Retrieval is the versioned unit. v1 (hybrid) and v2 (GraphRAG) live in the same codebase (`hybrid_rag/` and `graph_rag/`); v2 never edits v1 results except by the capped, explained graph steps, and it abstains exactly when v1 does.
 - Hybrid is chosen because exact codes and SKUs need lexical matching, and paraphrased questions need dense matching.
   Do not replace it with pure dense: that fails exact error codes.
 - Chunking follows each source type. Do not apply one fixed character count to all three.
@@ -101,3 +99,11 @@ Run and log each of these: prompt injection inside a retrieved document; attempt
 - Capture new notes in `second-brain/inbox/`. Move processed notes to `second-brain/notes/`.
 - Use `[[wikilinks]]` to connect notes. Keep attachments in `second-brain/attachments/`.
 - Templates live in `second-brain/templates/`.
+
+## GraphRAG, knowledge bases and red team (added)
+- `src/graph_rag/` graph, enrichment, retriever, pipeline router, `compare.py` (v1 vs v2 table), `kb_eval.py` (graph demo questions). `src/redteam/` the OWASP red-team agent. `src/hybrid_rag/security.py` the controls it drove.
+- `docs/knowledge_base/` is GENERATED (`scripts/generate_graph_kb.py`); do not hand-edit. `RESULTS.md` there is measured output of `kb_eval`, not a design claim.
+- Follow only `KB-`, `TKT-`, `PN-` identifiers across documents. Never let a model name (NX-200) act as an error-code edge. Hops may start only from results that mention a code in the question.
+- Every graph candidate must pass `hybrid.allowed` (access tier, newest version, quarantine). The graph must never widen what a customer can see.
+- A `graph` question that hybrid also answers means the vocabulary gap is too small: reword the question or the data, do not tune the graph to pass it. Do not loosen the abstain gate to make conversational questions pass.
+- Commands: `python3 scripts/generate_graph_kb.py`, `PYTHONPATH=src python3 -m graph_rag.kb_eval`, `PYTHONPATH=src python3 -m graph_rag.compare`, `PYTHONPATH=src python3 -m redteam --label after`, `PYTHONPATH=src python3 -m hybrid_rag.evaluate --pipeline v2`.
