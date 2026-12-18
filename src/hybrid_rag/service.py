@@ -37,7 +37,7 @@ def _refused(question: str, mode: str, reason: str, t0: float) -> ServiceResult:
 
 def answer_question(question: str, *, retriever, mode: str = "Extractive", chain: FallbackChain | None = None,
                     max_tokens: int = 400, temperature: float = 0.0, force_primary_failure: bool = False,
-                    guard: Guard | None = None) -> ServiceResult:
+                    guard: Guard | None = None, cache_ctx=None, stream: bool = False) -> ServiceResult:
     t0 = time.perf_counter()
     question, reason = validate_input(question)
     if reason:
@@ -61,9 +61,9 @@ def answer_question(question: str, *, retriever, mode: str = "Extractive", chain
     if mode == "LLM":
         answer, completion = generate_answer(
             question, result, chain or build_default_chain(), max_tokens=max_tokens,
-            temperature=temperature, force_primary_failure=force_primary_failure)
-        if completion is not None and guard is not None:
-            guard.record_spend(completion.cost_usd)
+            temperature=temperature, force_primary_failure=force_primary_failure, cache_ctx=cache_ctx, stream=stream)
+        if guard is not None and (completion is not None or answer.verifier_cost):
+            guard.record_spend((completion.cost_usd if completion else 0.0) + answer.verifier_cost)
     else:
         answer = build_answer(result)
     if degraded:
@@ -72,5 +72,6 @@ def answer_question(question: str, *, retriever, mode: str = "Extractive", chain
     total_ms = (time.perf_counter() - t0) * 1000
     # Quality proxies only for text a model wrote. Extractive answers quote the source, so they would
     # always score as faithful and bias the rates upward.
-    quality = assess_answer(answer.text, result.hits) if (completion is not None and not answer.escalated) else None
+    # A cache hit repeats an answer that was already scored when it was stored; counting it again would weight one model answer many times.
+    quality = assess_answer(answer.text, result.hits) if (completion is not None and not answer.escalated and not answer.cache_hit) else None
     return ServiceResult(question, answer, result, completion, mode, retrieval_ms, total_ms, quality, degraded=degraded)

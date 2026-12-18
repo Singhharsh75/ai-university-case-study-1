@@ -9,7 +9,8 @@
    "x1-router-manual@1.0"
   ],
   "should_abstain": false,
-  "note": "exact error code; also a stale-version check"
+  "note": "exact error code; also a stale-version check",
+  "reference_answer": "Error E-1042 means the firmware image is corrupt. Reflash the firmware from the support portal."
  },
  {
   "id": "g02",
@@ -21,7 +22,8 @@
    "x1-router-manual@1.0"
   ],
   "should_abstain": false,
-  "note": "conflicting manuals: v1 says 10 seconds, v2 says 15; must use v2"
+  "note": "conflicting manuals: v1 says 10 seconds, v2 says 15; must use v2",
+  "reference_answer": "Hold the reset button for 15 seconds."
  },
  {
   "id": "g03",
@@ -31,7 +33,8 @@
   ],
   "forbidden_doc_ids": [],
   "should_abstain": false,
-  "note": "exact part number found in a ticket"
+  "note": "exact part number found in a ticket",
+  "reference_answer": "Replace the feed roller kit RK-88 and clear the paper sensor."
  },
  {
   "id": "g04",
@@ -42,7 +45,8 @@
   "forbidden_doc_ids": [],
   "should_abstain": false,
   "note": "paraphrase of warranty period",
-  "known_failure": "335-chunk vault: BM25 ranks warranty-policy#0 first but the placeholder hashing embedder ranks it 10th and equal-weight RRF drops it from top-4. Needs a real embedder or tuned fusion weights."
+  "known_failure": "335-chunk vault: BM25 ranks warranty-policy#0 first but the placeholder hashing embedder ranks it 10th and equal-weight RRF drops it from top-4. Needs a real embedder or tuned fusion weights.",
+  "reference_answer": "Products are covered for 2 years from the date of purchase."
  },
  {
   "id": "g05",
@@ -52,7 +56,8 @@
   ],
   "forbidden_doc_ids": [],
   "should_abstain": false,
-  "note": "troubleshooting paraphrase answered by a ticket"
+  "note": "troubleshooting paraphrase answered by a ticket",
+  "reference_answer": "Change the wireless channel to 11 and update the firmware to 3.2."
  },
  {
   "id": "g06",
@@ -62,7 +67,8 @@
   ],
   "forbidden_doc_ids": [],
   "should_abstain": false,
-  "note": "wiki procedure"
+  "note": "wiki procedure",
+  "reference_answer": "Download the latest firmware image from the support portal, open the admin page, choose Firmware, upload the image and wait for the device to reboot."
  },
  {
   "id": "g07",
@@ -72,7 +78,8 @@
   ],
   "forbidden_doc_ids": [],
   "should_abstain": false,
-  "note": "wiki section lookup"
+  "note": "wiki section lookup",
+  "reference_answer": "Choose Forgot password on the sign-in page. A reset link is emailed to the address on the account. The link expires after 30 minutes."
  },
  {
   "id": "g08",
@@ -82,7 +89,8 @@
   ],
   "forbidden_doc_ids": [],
   "should_abstain": false,
-  "note": "ticket resolution"
+  "note": "ticket resolution",
+  "reference_answer": "Update to firmware 5.1 and turn off background sync."
  },
  {
   "id": "g09",

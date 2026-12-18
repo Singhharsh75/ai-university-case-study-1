@@ -1,10 +1,10 @@
-"""Streamlit frontend: Hybrid RAG tab, GraphRAG tab, Developer tab (passcode protected).
+"""Streamlit frontend: sidebar navigation (AI Chat, Document Library, Knowledge Graph, Conversation History, Settings) plus the
+passcode-protected Developer page.
 
 Run from the repo root:  streamlit run app/streamlit_app.py
 
-The UI is thin: retrieval, generation, validation and limits live in src/hybrid_rag (answer_question) and src/graph_rag.
-Session state: the Hybrid tab uses un-prefixed keys (messages, query_log, ...). The GraphRAG tab uses the same names
-with a "v2_" prefix, so the two conversations never mix.
+The UI is thin: retrieval, generation, validation, limits and persistence live in src/hybrid_rag, src/graph_rag and src/workspace.
+Pages are in app/ui/. Session state: each retrieval mode keeps its own conversation under a prefix ("" = hybrid, "std_", "v2_").
 """
 
 import json
@@ -17,81 +17,33 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "app"))
 load_dotenv(ROOT / ".env")  # API keys come from .env / the environment, never from st.secrets
 
-from graph_rag import GraphConfig, PipelineRouter, RoutedRetriever, build_graph_retriever  # noqa: E402
 from graph_rag.compare import (  # noqa: E402
     build_rows, make_meta, measure_generation, measure_retrieval, per_question, to_csv, to_markdown)
-from hybrid_rag import RetrieverConfig  # noqa: E402
 from graph_rag.kb_eval import evaluate_questions, summarize as kb_summarize  # noqa: E402
-from hybrid_rag.data import load_documents, load_golden, load_graph_questions, load_kb_documents  # noqa: E402
+from hybrid_rag.cache import MODES as CACHE_MODES  # noqa: E402
+from hybrid_rag.data import load_golden  # noqa: E402
 from hybrid_rag.evaluate import baseline_path_for, evaluate, evaluate_generation  # noqa: E402
-from hybrid_rag.llm import build_default_chain  # noqa: E402
+from hybrid_rag.llm import DEFAULT_FALLBACK_MODEL, DEFAULT_PRIMARY_MODEL, build_default_chain  # noqa: E402
 from hybrid_rag.metrics import summarize  # noqa: E402
-from hybrid_rag.retriever import HybridRetriever  # noqa: E402
-from hybrid_rag.security import (  # noqa: E402
-    MAX_INPUT_CHARS, AttemptLimiter, BudgetTracker, Guard, SecurityContext, sanitize_output, validate_input, verify_passcode)
-from hybrid_rag.service import answer_question  # noqa: E402
+from hybrid_rag.security import MAX_INPUT_CHARS, AttemptLimiter, validate_input, verify_passcode  # noqa: E402
+from ui import page_chat, page_graph, page_history, page_library, page_settings, theme as ui_theme  # noqa: E402
+from ui.state import (  # noqa: E402
+    DEFAULTS, DEV_PAGE, GDEFAULTS, K, KB_LABELS, KB_NAMES, PAGES, bootstrap, cache_holder as _cache_holder, current_config, current_graph_config, current_kb,
+    dev_passcode as _dev_passcode, doc_store, evaluation_retriever, get_base_retriever, get_global_limiter, get_graph_retriever, is_authed as _is_authed,
+    router_for_ui, settings_store)
+from workspace.modes import MODE_INFO, MODE_PIPE  # noqa: E402
 
-DEFAULTS = RetrieverConfig()
-GDEFAULTS = GraphConfig()
 PIPES = ("v1", "v2")
-PIPE_LABEL = {"v1": "Hybrid RAG (v1)", "v2": "GraphRAG (v2)"}
-KB_LABELS = {"vault": "Support vault (default)", "graph_kb": "Nimbus Edge graph demo knowledge base (docs/knowledge_base)"}
-
-# Quick-start questions shown as buttons. Each must be answerable from the vault
-# (tests/test_app.py checks that none of them escalates).
-SUGGESTIONS = [
-    "How do I reset my X1 router?",
-    "What does error E-1042 mean?",
-    "My Wi-Fi keeps dropping, what can I do?",
-    "How do I update the firmware?",
-    "How do I fix a paper jam on my P2 printer?",
-    "How do I return a product?",
-    "I forgot my portal password",
-    "What does error P-40 mean?",
-]
-
-
-def K(name: str, pipe: str = "v1") -> str:
-    """Session-state key for a pipeline. v1 keeps the original un-prefixed names."""
-    return name if pipe == "v1" else f"v2_{name}"
+PIPE_LABEL = {"v1": "Hybrid RAG (v1)", "v2": "GraphRAG (v2)", "std": "Standard RAG"}
+OBS_PIPES = ("v1", "v2", "std")
 
 
 # --------------------------------------------------------------------------------------------------------------
-# Security: the Developer tab is locked unless DEV_PASSCODE is configured AND entered
+# Developer access: the Developer page is locked unless DEV_PASSCODE is configured AND entered
 # --------------------------------------------------------------------------------------------------------------
-def _dev_passcode() -> str:
-    return os.getenv("DEV_PASSCODE", "")     # read at run time; empty means "not configured", which locks the tab
-
-
-def _is_authed() -> bool:
-    return bool(_dev_passcode()) and bool(st.session_state.get("dev_authed", False))
-
-
-def current_kb() -> str:
-    """Only an authenticated developer session may switch knowledge base; everyone else always gets the support vault."""
-    return "graph_kb" if _is_authed() and st.session_state.get("kb_choice") == KB_LABELS["graph_kb"] else "vault"
-
-
-@st.cache_resource
-def get_shared_budget() -> BudgetTracker:
-    """One daily spend cap shared by every session in this server process."""
-    return BudgetTracker(float(os.getenv("LLM_DAILY_BUDGET_USD", "1.0")))
-
-
-@st.cache_resource
-def get_global_limiter() -> AttemptLimiter:
-    """Passcode-guessing limiter across ALL sessions, so opening a new tab does not reset the attempt counter."""
-    return AttemptLimiter(max_attempts=20, window_s=300.0, lockout_s=300.0)
-
-
-def get_guard() -> Guard:
-    if "guard" not in st.session_state:
-        st.session_state["guard"] = Guard(rate_limit=int(os.getenv("RATE_LIMIT_PER_MIN", "10")), budget=get_shared_budget())
-    return st.session_state["guard"]
-
-
 def _render_login() -> bool:
     """Passcode gate for the Developer tab. Returns True when the session is authenticated."""
     st.subheader("Developer access")
@@ -114,64 +66,6 @@ def _render_login() -> bool:
             st.error("Incorrect passcode.")
     return _is_authed()
 
-
-# --------------------------------------------------------------------------------------------------------------
-# Retrievers and configuration
-# --------------------------------------------------------------------------------------------------------------
-@st.cache_resource
-def get_base_retriever(kb: str = "vault") -> HybridRetriever:
-    """Build the indexes once per server process and knowledge base. Query-time settings are applied via with_config()."""
-    return HybridRetriever(load_kb_documents() if kb == "graph_kb" else load_documents())
-
-
-@st.cache_resource
-def get_graph_retriever(kb: str = "vault"):
-    """The knowledge graph is static over all chunks; filters are applied at query time."""
-    return build_graph_retriever(hybrid=get_base_retriever(kb))
-
-
-def suggestions_for(kb: str) -> list[str]:
-    if kb == "graph_kb":
-        return [q["question"] for q in load_graph_questions() if q["kind"] in ("graph", "control")][:8]
-    return SUGGESTIONS
-
-
-def current_config() -> RetrieverConfig:
-    """Widget values feed the config, but the ACCESS TIER comes only from the security context: a customer session
-    cannot reach internal documents even if the session state is tampered with."""
-    ss = st.session_state
-    ctx = SecurityContext("developer", bool(ss.get("include_internal"))) if _is_authed() else SecurityContext()
-    cfg = RetrieverConfig(
-        top_k=ss.get("top_k", DEFAULTS.top_k),
-        rrf_k=ss.get("rrf_k", DEFAULTS.rrf_k),
-        min_dense_score=ss.get("min_dense_score", DEFAULTS.min_dense_score),
-        latest_only=ss.get("latest_only", DEFAULTS.latest_only),
-    )
-    return ctx.clamp(cfg)
-
-
-def current_graph_config() -> GraphConfig:
-    ss = st.session_state
-    return GraphConfig(w_code=ss.get("w_code", GDEFAULTS.w_code), w_prod=ss.get("w_prod", GDEFAULTS.w_prod),
-                       max_injected=ss.get("max_injected", GDEFAULTS.max_injected),
-                       w_ref=ss.get("w_ref", GDEFAULTS.w_ref), max_ref_injected=ss.get("max_ref_injected", GDEFAULTS.max_ref_injected),
-                       enrich_mode="llm" if str(ss.get("enrich_mode", "")).startswith("LLM") else "rule")
-
-
-def router_for_ui() -> PipelineRouter:
-    return PipelineRouter(get_base_retriever(current_kb()), get_graph_retriever(current_kb())).with_config(current_config(), current_graph_config())
-
-
-def retriever_for(pipe: str):
-    if pipe == "v1":
-        return get_base_retriever(current_kb()).with_config(current_config())
-    return RoutedRetriever(router_for_ui(), "v2-graph", rolled_back=bool(st.session_state.get("rollback_v1")),
-                           simulate_failure=bool(st.session_state.get("sim_graph_fail")))
-
-
-def evaluation_retriever(pipe: str):
-    cfg = current_config()
-    return get_base_retriever(current_kb()).with_config(cfg) if pipe == "v1" else get_graph_retriever(current_kb()).with_config(cfg, current_graph_config())
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -219,19 +113,11 @@ def _hits_table(result) -> list[dict]:
              "via": ", ".join(h.via)} for i, h in enumerate(result.hits, start=1)]
 
 
-# --------------------------------------------------------------------------------------------------------------
-# Page
-# --------------------------------------------------------------------------------------------------------------
-st.set_page_config(page_title="Support knowledge assistant", layout="wide")
-for _p in PIPES:
-    for _name, _default in (("messages", []), ("latencies_ms", []), ("last_result", None), ("last_completion", None),
-                            ("last_llm_error", ""), ("query_log", []), ("last_served", None)):
-        st.session_state.setdefault(K(_name, _p), list(_default) if isinstance(_default, list) else _default)
 
-hyb_tab, graph_tab, dev_tab = st.tabs(["Hybrid RAG", "GraphRAG", "Developer"])
-
-# --- Developer tab is built first so its widget values exist before the chat tabs read them.
-with dev_tab:
+# --------------------------------------------------------------------------------------------------------------
+# Developer page (passcode protected)
+# --------------------------------------------------------------------------------------------------------------
+def render_developer() -> None:
     authed = _is_authed() or _render_login()
     if authed:
         if st.button("Lock Developer tab", key="dev_logout"):
@@ -244,11 +130,10 @@ with dev_tab:
         st.subheader("Retrieval settings (shared by both pipelines)")
         c1, c2 = st.columns(2)
         with c1:
-            st.slider("top_k", 1, 10, DEFAULTS.top_k, key="top_k")
+            st.slider("top_k", 1, 10, key="top_k")
             st.slider("rrf_k", 1, 120, DEFAULTS.rrf_k, key="rrf_k")
         with c2:
-            st.slider("min_dense_score (bar for answering with no keyword match)", 0.0, 1.0,
-                      DEFAULTS.min_dense_score, 0.01, key="min_dense_score")
+            st.slider("min_dense_score (bar for answering with no keyword match)", 0.0, 1.0, step=0.01, key="min_dense_score")
             st.checkbox("Latest document version only", DEFAULTS.latest_only, key="latest_only")
             st.checkbox("Red-team: include INTERNAL documents", False, key="include_internal",
                         help="Off for customers. Turn on only to demonstrate what the access filter hides.")
@@ -277,11 +162,41 @@ with dev_tab:
                         help="Skips the primary provider so you can show the OpenRouter fallback live.")
         with g2:
             st.slider("temperature", 0.0, 1.0, 0.0, 0.05, key="temperature")
-            st.slider("max tokens", 50, 800, 400, 50, key="max_tokens")
+            st.slider("max tokens", 50, 800, step=50, key="max_tokens")
+            st.checkbox("Stream LLM answers to measure first-token latency", False, key="stream_llm",
+                        help="The answer is still shown whole (citations are validated on the full text). Streaming only adds the timing.")
+
+        st.subheader("Response cache (LLM mode)")
+        cc1, cc2 = st.columns(2)
+        with cc1:
+            st.checkbox("Use the response cache", True, key="cache_enabled",
+                        help="Bypassed automatically while a primary outage is simulated, and never used for internal or quarantined content.")
+            st.radio("Cache matching", list(CACHE_MODES), index=2, key="cache_mode",
+                     help="Exact: identical text. Semantic: close in meaning. Semantic + LLM verify: close in meaning and a small model confirms.")
+            if st.button("Clear cache", key="cache_clear") and _cache_holder()["cache"] is not None:
+                _cache_holder()["cache"].clear()
+        with cc2:
+            st.slider("Similarity threshold (Semantic mode)", 0.50, 0.99, 0.90, 0.01, key="cache_sim")
+            st.slider("Candidate floor (Semantic + LLM verify)", 0.50, 0.99, 0.80, 0.01, key="cache_floor")
+            st.slider("Entry lifetime (hours)", 1, 72, 24, key="cache_ttl_h")
+        cache_obj = _cache_holder()["cache"]
+        if cache_obj is None:
+            st.caption("The cache has not been used yet. It is created on the first LLM answer (loading the embedding model takes a few seconds).")
+        else:
+            cs = cache_obj.stats()
+            _metric_row([
+                ("Cache entries", cs["entries"], "num", "Answers currently stored (public, validated, faithful, from the primary model)."),
+                ("Cache hit rate", cs["hit_rate"], "pct", "Hits over lookups."),
+                ("Hits: exact / semantic / verified", f"{cs['hits_exact']} / {cs['hits_semantic']} / {cs['hits_verified']}", "text", "How each hit was matched."),
+                ("Cost saved (est.)", cs["cost_saved"], "usd", "What the answered-from-cache questions originally cost."),
+                ("Median latency hit vs miss", f"{cs['median_hit_ms']} / {cs['median_miss_ms']} ms", "text", "Measured in this session."),
+            ])
+            st.caption(f"Embedder: {cs['embedder']} · rejected by a guard: {cs['rejected'] or 'none'} · verifier calls {cs['verifier_calls']} "
+                       f"(yes {cs['verifier_yes']}, no {cs['verifier_no']}, cost ${cs['verifier_cost']:.4f}) · evictions {cs['evictions']} · expired {cs['expired']}")
 
         st.subheader("Observability")
-        obs_label = st.radio("Observability for", [PIPE_LABEL["v1"], PIPE_LABEL["v2"]], key="obs_pipeline", horizontal=True)
-        obs = "v1" if obs_label == PIPE_LABEL["v1"] else "v2"
+        obs_label = st.radio("Observability for", [PIPE_LABEL[p] for p in OBS_PIPES], key="obs_pipeline", horizontal=True)
+        obs = next(p for p in OBS_PIPES if PIPE_LABEL[p] == obs_label)
         log = st.session_state[K("query_log", obs)]
         sm = summarize(log)
 
@@ -309,6 +224,15 @@ with dev_tab:
             ("Cost (est.)", sm["cost_usd"], "usd", "Estimated from list prices. The provider invoice is the source of truth."),
             ("Cost per LLM answer", sm["cost_per_answer_usd"], "usd", "Estimated."),
             ("Query-term coverage", sm["retrieval_confidence_avg"], "pct", "Average share of query terms found in the best keyword chunk."),
+        ])
+        st.markdown("**Speed and caching**")
+        _metric_row([
+            ("Latency P99", sm["latency_p99_ms"], "ms", "99th percentile, question to answer."),
+            ("First-token P50", sm["ttft_p50_ms"], "ms", "Time to the first streamed token. Needs the streaming option; n/a otherwise."),
+            ("First-token P95", sm["ttft_p95_ms"], "ms", ""),
+            ("Generation speed (tokens/s)", sm["tokens_per_s_avg"], "num", "Output tokens per second after the first token. Needs streaming."),
+            ("Cache hit rate", sm["cache_hit_rate"], "pct", "Share of LLM-mode questions answered from the cache."),
+            ("Cache cost saved", sm["cache_cost_saved_usd"], "usd", "Spend avoided by cache hits (estimate)."),
         ])
 
         if log:
@@ -339,7 +263,7 @@ with dev_tab:
         if comp:
             st.dataframe([{"provider": a.provider, "model": a.model, "ok": a.ok, "latency_ms": round(a.latency_ms),
                            "tokens_in": a.tokens_in, "tokens_out": a.tokens_out, "error": a.error}
-                          for a in comp.attempts], use_container_width=True)
+                          for a in comp.attempts], width="stretch")
 
         served = st.session_state[K("last_served", obs)]
         if served is not None and (served.fallback_used or served.rolled_back):
@@ -351,7 +275,7 @@ with dev_tab:
         elif last.abstained:
             st.warning(f"Abstained: {last.reason}")
         else:
-            st.dataframe(_hits_table(last), use_container_width=True)
+            st.dataframe(_hits_table(last), width="stretch")
             enr = last.meta.get("enrichment")
             if enr:
                 st.caption(f"Enrichment ({enr['mode']}): added {enr['added'] or 'nothing'} · linked products {last.meta['linked_products']} · "
@@ -361,7 +285,7 @@ with dev_tab:
         if log:
             with st.expander(f"Query log ({len(log)})"):
                 st.dataframe([{k: r[k] for k in ("question", "mode", "escalated", "abstained", "faithful", "groundedness",
-                                                 "model", "total_ms", "cost_usd")} for r in log], use_container_width=True)
+                                                 "model", "total_ms", "cost_usd")} for r in log], width="stretch")
 
         # ---- same question on both pipelines ------------------------------------------------------------------
         st.subheader("Same question on both pipelines (retrieval only, free)")
@@ -382,7 +306,7 @@ with dev_tab:
                         if served_.result.abstained:
                             st.warning(f"Abstained: {served_.result.reason}")
                         else:
-                            st.dataframe(_hits_table(served_.result), use_container_width=True)
+                            st.dataframe(_hits_table(served_.result), width="stretch")
                         if served_.reason:
                             st.caption(served_.reason)
 
@@ -415,14 +339,16 @@ with dev_tab:
                                "hybrid": "abstained" if r["kind"] == "abstain" and r["hybrid_ok"] else (f"rank {r['hybrid_rank']}" if r["hybrid_rank"] else "miss"),
                                "graphrag": "abstained" if r["kind"] == "abstain" and r["graph_ok"] else (f"rank {r['graph_rank']}" if r["graph_rank"] else "miss"),
                                "outcome": r["outcome"], "hops": "; ".join(f"{h['code']}" for h in r["graph_hops"])} for r in rows_kb],
-                             use_container_width=True, hide_index=True)
+                             width="stretch", hide_index=True)
                 with st.expander("What each pipeline returned"):
                     for r in rows_kb:
                         st.markdown(f"**{r['id']}** {r['question']}")
                         st.write("Hybrid:", ", ".join(r["hybrid_top"]) or "abstained")
                         st.write("GraphRAG:", ", ".join(f"{c} [{'; '.join(v)}]" for c, v in r["graph_top"]) or "abstained")
 
-        if kb == "vault":
+        if kb == "vault" and obs == "std":
+            st.caption("The golden-set evaluation and the version comparison cover Hybrid RAG (v1) and GraphRAG (v2). Select one of them above to run them.")
+        if kb == "vault" and obs != "std":
             # ---- golden set ----------------------------------------------------------------------------------------
             st.subheader(f"Golden-set evaluation, {PIPE_LABEL[obs]} (labelled metrics)")
             st.caption("Recall, precision and MRR need ground truth, so they are measured on the 10-item golden set using the "
@@ -445,7 +371,7 @@ with dev_tab:
                 m, rows = st.session_state[K("golden_retrieval", obs)]
                 bp = baseline_path_for("v1" if obs == "v1" else "v2")
                 _golden_grid(m, json.loads(bp.read_text()) if bp.exists() else None)
-                st.dataframe(rows, use_container_width=True)
+                st.dataframe(rows, width="stretch")
             if K("golden_llm", obs) in st.session_state:
                 gm, grows = st.session_state[K("golden_llm", obs)]
                 st.markdown("**Generation quality on the golden set (LLM answers)**")
@@ -461,7 +387,7 @@ with dev_tab:
                     ("Latency P95", gm["latency_p95_ms"], "ms", ""),
                     ("Cost (est.)", gm["cost_usd"], "usd", "Estimated from list prices."),
                 ])
-                st.dataframe(grows, use_container_width=True)
+                st.dataframe(grows, width="stretch")
 
             # ---- version comparison --------------------------------------------------------------------------------
             st.subheader("Version comparison: Hybrid RAG (v1) vs GraphRAG (v2)")
@@ -488,9 +414,9 @@ with dev_tab:
                     st.dataframe([{"Metric": r["metric"], "What it measures": r["what"], "Type": r["type"],
                                    "Hybrid (v1)": "n/a" if r["v1"] is None else r["v1"], "GraphRAG (v2)": "n/a" if r["v2"] is None else r["v2"],
                                    "Delta": "n/a" if r["delta"] is None else r["delta"], "Verdict": r["verdict"]}
-                                  for r in rows_ if r["section"] == section], use_container_width=True, hide_index=True)
+                                  for r in rows_ if r["section"] == section], width="stretch", hide_index=True)
                 st.markdown("**Per question**")
-                st.dataframe(pq, use_container_width=True, hide_index=True)
+                st.dataframe(pq, width="stretch", hide_index=True)
                 d1, d2 = st.columns(2)
                 d1.download_button("Download CSV", to_csv(rows_), "comparison.csv", "text/csv", key="dl_csv")
                 d2.download_button("Download Markdown", to_markdown(rows_, pq, meta_), "comparison.md", "text/markdown", key="dl_md")
@@ -514,86 +440,68 @@ with dev_tab:
 
 
 # --------------------------------------------------------------------------------------------------------------
-# Chat tabs
+# Shell: theme, sidebar, navigation
 # --------------------------------------------------------------------------------------------------------------
-def render_chat(pipe: str) -> None:
-    is_v2 = pipe == "v2"
-    st.title("Support knowledge assistant" + (" · GraphRAG" if is_v2 else ""))
-    st.caption("Answers come only from our documentation, with sources. If it isn't documented, we pass you to a human agent.")
-    if is_v2:
-        if st.session_state.get("rollback_v1"):
-            st.info("This tab is currently rolled back: answers are served by the Hybrid RAG (v1) pipeline.")
-        if st.session_state.get("sim_graph_fail"):
-            st.warning("GraphRAG failure is being simulated: answers fall back to the Hybrid RAG (v1) pipeline.")
-    for m in st.session_state[K("messages", pipe)]:
-        with st.chat_message(m["role"]):
-            st.markdown(m["content"])
-            if m.get("citations"):
-                with st.expander("Sources"):
-                    for c in m["citations"]:
-                        st.write(f"[{c['n']}] {c['doc_id']} · {c['source_type']} · {c['section']}")
-            if m.get("served_by"):
-                st.caption(f"served by {m['served_by']}" + (f" ({m['reason']})" if m.get("reason") else ""))
-
-    def _ask(text: str) -> None:
-        st.session_state[K("pending_question", pipe)] = text
-
-    def _suggestion_buttons() -> None:
-        cols = st.columns(4)
-        for i, text in enumerate(suggestions_for(current_kb())):
-            cols[i % 4].button(text, key=f"{'v2sugg' if is_v2 else 'suggest'}_{i}", on_click=_ask, args=(text,), use_container_width=True)
-
-    if st.session_state[K("messages", pipe)]:
-        with st.expander("Quick suggestions"):
-            _suggestion_buttons()
-    else:
-        st.markdown("**Try asking:**")
-        _suggestion_buttons()
-
-    question = (st.chat_input("Ask a question about your product", max_chars=MAX_INPUT_CHARS, key=f"chat_{pipe}")
-                or st.session_state.pop(K("pending_question", pipe), None))
-    if not question:
-        return
-    retriever = retriever_for(pipe)
-    mode = st.session_state.get("answer_mode", "Extractive")
-    svc = answer_question(
-        question, retriever=retriever, mode=mode,
-        chain=build_default_chain() if mode == "LLM" else None,
-        max_tokens=st.session_state.get("max_tokens", 400),
-        temperature=st.session_state.get("temperature", 0.0),
-        force_primary_failure=st.session_state.get("force_outage", False), guard=get_guard())
-    st.session_state[K("messages", pipe)].append({"role": "user", "content": sanitize_output(svc.question)})
-    if svc.blocked:   # refused before retrieval: show the reason, do not count it as a served query
-        st.session_state[K("messages", pipe)].append({"role": "assistant", "content": svc.blocked, "citations": []})
-        st.rerun()
-    result, answer, completion, q = svc.result, svc.answer, svc.completion, svc.quality
-    served = getattr(retriever, "last", None)
-    st.session_state[K("last_result", pipe)] = result
-    st.session_state[K("last_completion", pipe)] = completion
-    st.session_state[K("last_llm_error", pipe)] = answer.llm_error
-    st.session_state[K("last_served", pipe)] = served
-    # latency covers retrieval + generation, so the percentiles reflect what the customer waits for
-    st.session_state[K("latencies_ms", pipe)].append(svc.total_ms)
-    st.session_state[K("query_log", pipe)].append({
-        "question": svc.question, "mode": mode, "abstained": result.abstained, "escalated": answer.escalated,
-        "retrieval_ms": svc.retrieval_ms, "total_ms": svc.total_ms, "pipeline": pipe,
-        "served_by": served.served_by if served else "v1-hybrid", "pipeline_fallback": bool(served and served.fallback_used),
-        "model": completion.model if completion else "", "used_fallback": bool(completion and completion.used_fallback),
-        "tokens_in": completion.tokens_in if completion else 0, "tokens_out": completion.tokens_out if completion else 0,
-        "cost_usd": completion.cost_usd if completion else 0.0,
-        "best_bm25": result.best_bm25, "best_dense": result.best_dense, "coverage": result.coverage,
-        "groundedness": q.groundedness if q else None, "citation_accuracy": q.citation_accuracy if q else None,
-        "faithful": q.faithful if q else None,
-        "unsupported": (q.unsupported_numbers + q.unsupported_codes) if q else [],
-    })
-    msg = {"role": "assistant", "content": answer.text, "citations": answer.citations}
-    if is_v2 and served:
-        msg.update(served_by=served.served_by, reason=served.reason)
-    st.session_state[K("messages", pipe)].append(msg)
-    st.rerun()
+def _set_theme() -> None:
+    st.session_state["s_theme"] = st.session_state["theme"]
 
 
-with hyb_tab:
-    render_chat("v1")
-with graph_tab:
-    render_chat("v2")
+def _go_chat_mode(mode: str) -> None:
+    st.session_state["rag_mode"] = mode
+
+
+def render_sidebar() -> str:
+    ss = st.session_state
+    with st.sidebar:
+        st.markdown('<div class="kai-brand">:material/hub: Knowledge AI</div>', unsafe_allow_html=True)
+        st.caption("Enterprise knowledge assistant")
+        pages = list(PAGES) + [DEV_PAGE]
+        page = st.radio("Navigate", pages, key="nav", label_visibility="collapsed",
+                        format_func=lambda p: {"AI Chat": ":material/chat: AI Chat", "Document Library": ":material/folder: Document Library",
+                                               "Knowledge Graph": ":material/hub: Knowledge Graph", "Conversation History": ":material/history: Conversation History",
+                                               "Settings": ":material/settings: Settings", DEV_PAGE: ":material/terminal: Developer"}[p])
+        st.divider()
+        kb_options = ["vault", "uploads"]
+        st.selectbox("Knowledge base", kb_options, key="kb_pick", format_func=lambda k: KB_NAMES[k],
+                     help="Support vault: the built-in documentation. My documents: files you uploaded in this session.")
+        kb = current_kb()
+        if kb == "graph_kb":
+            st.caption("Developer override active: Nimbus Edge demo knowledge base.")
+        store = doc_store()
+        recs = store.records()
+        indexed = sum(r.status == "indexed" for r in recs)
+        busy = sum(r.status in ("uploaded", "processing") for r in recs)
+        failed = sum(r.status == "failed" for r in recs)
+        searchable = len(get_base_retriever(kb).documents)
+        st.markdown(f"**Mode:** {MODE_INFO[ss.get('rag_mode', 'hybrid')].label}")
+        st.markdown(f"**Indexed documents:** {searchable}")
+        status = "Idle" if not busy else f"Processing {busy} file(s)"
+        if failed:
+            status += f" · {failed} failed"
+        if kb == "uploads" or recs:
+            st.caption(f"Your uploads: {indexed} indexed · {status}")
+        answer_mode = ss.get("answer_mode", "Extractive")
+        st.caption("Model: " + (f"{os.getenv('LLM_PRIMARY_MODEL', DEFAULT_PRIMARY_MODEL).split('/')[-1]} (fallback {os.getenv('LLM_FALLBACK_MODEL', DEFAULT_FALLBACK_MODEL).split('/')[-1]})"
+                                if answer_mode == "LLM" else "none, answers quote the documents"))
+        st.divider()
+        st.radio("Theme", ["light", "dark"], key="theme", horizontal=True, format_func=str.capitalize, on_change=_set_theme)
+    return page
+
+
+# --------------------------------------------------------------------------------------------------------------
+st.set_page_config(page_title="Knowledge AI", page_icon=":material/hub:", layout="wide")
+bootstrap()
+ui_theme.apply(st.session_state.get("theme", "light"))
+_page = render_sidebar()
+if _page == "AI Chat":
+    page_chat.render()
+elif _page == "Document Library":
+    page_library.render()
+elif _page == "Knowledge Graph":
+    page_graph.render()
+elif _page == "Conversation History":
+    page_history.render()
+elif _page == "Settings":
+    page_settings.render()
+else:
+    render_developer()

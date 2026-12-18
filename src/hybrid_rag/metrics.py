@@ -113,6 +113,32 @@ def assess_answer(answer_text: str, hits: list[Hit]) -> AnswerQuality:
     )
 
 
+_WER_NOISE = re.compile(r"!\[[^\]]*\]\([^)]*\)|\[\d+\]|[#*`>_|]")
+
+
+def _wer_words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+(?:[-.'][a-z0-9]+)*", _WER_NOISE.sub(" ", text.lower()))
+
+
+def word_error_rate(reference: str, hypothesis: str) -> float:
+    """(substitutions + deletions + insertions) / reference words, over lower-cased words with citation markers and markdown removed.
+
+    Can exceed 1.0 when the hypothesis is much longer than the reference. It is a strict, wording-sensitive measure: a correct
+    answer phrased differently scores badly, and an extractive answer that quotes a whole chunk scores badly. Use it to compare
+    versions on the same references, not as a quality score.
+    """
+    ref, hyp = _wer_words(reference), _wer_words(hypothesis)
+    if not ref:
+        return 0.0 if not hyp else 1.0
+    prev = list(range(len(hyp) + 1))
+    for i, r in enumerate(ref, start=1):
+        cur = [i] + [0] * len(hyp)
+        for j, h in enumerate(hyp, start=1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (r != h))
+        prev = cur
+    return prev[-1] / len(ref)
+
+
 def percentile(values: list[float], q: float) -> float:
     return float(np.percentile(values, q)) if values else 0.0
 
@@ -123,6 +149,7 @@ def summarize(log: list[dict]) -> dict:
     answered = [r for r in log if not r["escalated"]]
     llm = [r for r in log if r.get("model")]
     judged = [r for r in log if r.get("faithful") is not None]
+    llm_mode = [r for r in log if r.get("mode") == "LLM"]
     cited = [r["citation_accuracy"] for r in log if r.get("citation_accuracy") is not None]
     grounded = [r["groundedness"] for r in judged]
 
@@ -148,4 +175,10 @@ def summarize(log: list[dict]) -> dict:
         "cost_usd": round(sum(r.get("cost_usd", 0.0) for r in log), 5),
         "cost_per_answer_usd": round(sum(r.get("cost_usd", 0.0) for r in log) / len(llm), 5) if llm else None,
         "retrieval_confidence_avg": avg([r["coverage"] for r in log if not r["abstained"]]),
+        "latency_p99_ms": round(percentile([r["total_ms"] for r in log], 99), 1) if n else None,
+        "ttft_p50_ms": round(percentile([r["ttft_ms"] for r in log if r.get("ttft_ms") is not None], 50), 1) if any(r.get("ttft_ms") is not None for r in log) else None,
+        "ttft_p95_ms": round(percentile([r["ttft_ms"] for r in log if r.get("ttft_ms") is not None], 95), 1) if any(r.get("ttft_ms") is not None for r in log) else None,
+        "tokens_per_s_avg": avg([r["tokens_per_s"] for r in log if r.get("tokens_per_s")]),
+        "cache_hit_rate": round(sum(1 for r in llm_mode if r.get("cache_hit")) / len(llm_mode), 3) if llm_mode else None,
+        "cache_cost_saved_usd": round(sum(r.get("saved_cost_usd", 0.0) for r in log), 5),
     }

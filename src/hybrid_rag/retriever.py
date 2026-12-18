@@ -49,6 +49,11 @@ class RetrieverConfig:
     # A question naming an error code / part number that appears nowhere in the (visible) documentation must not
     # be answered with some other code's text. Found by the red-team agent (LLM09-03).
     require_known_codes: bool = True
+    # Fusion weights. 1.0 / 1.0 is plain RRF (the tuned default); raising one side makes it count for more in the fused ranking.
+    w_dense: float = 1.0
+    w_bm25: float = 1.0
+    # Metadata filter on the source type (manual / wiki / ticket). Empty means all types.
+    source_types: tuple[str, ...] = ()
 
 
 @dataclass
@@ -97,7 +102,8 @@ class HybridRetriever:
         for c in self.chunks:
             if c.doc_family not in newest or c.version > newest[c.doc_family]:
                 newest[c.doc_family] = c.version
-        allowed = {i for i, c in enumerate(self.chunks) if c.access in self.config.allowed_access and not c.quarantined}
+        allowed = {i for i, c in enumerate(self.chunks) if c.access in self.config.allowed_access and not c.quarantined
+                   and (not self.config.source_types or c.source_type in self.config.source_types)}
         if self.config.latest_only:
             allowed = {i for i in allowed if self.chunks[i].version == newest[self.chunks[i].doc_family]}
         return allowed
@@ -121,9 +127,9 @@ class HybridRetriever:
         dn_scores = dict(dn)
 
         fused: dict[int, float] = {}
-        for ranking in (bm, dn):
+        for weight, ranking in ((cfg.w_bm25, bm), (cfg.w_dense, dn)):
             for rank, (idx, _) in enumerate(ranking, start=1):
-                fused[idx] = fused.get(idx, 0.0) + 1.0 / (cfg.rrf_k + rank)
+                fused[idx] = fused.get(idx, 0.0) + weight / (cfg.rrf_k + rank)
 
         best_bm = bm[0][1] if bm else 0.0
         best_dn = dn[0][1] if dn else 0.0
@@ -136,4 +142,9 @@ class HybridRetriever:
         ranked = sorted(fused.items(), key=lambda x: -x[1])[: cfg.top_k]
         hits = [Hit(self.chunks[i], score, bm_scores.get(i, 0.0), dn_scores.get(i, 0.0))
                 for i, score in ranked]
-        return RetrievalResult(query, hits=hits, best_bm25=best_bm, best_dense=best_dn, coverage=best_cov)
+        # What each ranker returned before fusion, kept so the UI can show how the final list was reached.
+        trace = {"dense_top": [(self.chunks[i].chunk_id, round(sc, 4)) for i, sc in dn[:5]],
+                 "bm25_top": [(self.chunks[i].chunk_id, round(sc, 3)) for i, sc in bm[:5]],
+                 "fusion": f"RRF (k={cfg.rrf_k}, weight dense={cfg.w_dense:g}, keyword={cfg.w_bm25:g})",
+                 "candidates": len(fused), "pool": cfg.candidate_pool}
+        return RetrievalResult(query, hits=hits, best_bm25=best_bm, best_dense=best_dn, coverage=best_cov, meta=trace)

@@ -26,7 +26,9 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .answer import build_answer
 from .data import DATA_DIR, load_documents, load_golden
+from .metrics import percentile, word_error_rate
 from .retriever import HybridRetriever, RetrieverConfig
 
 BASELINE_PATH = DATA_DIR / "golden_baseline.json"
@@ -54,6 +56,7 @@ def evaluate(retriever: HybridRetriever, golden: list[dict]) -> tuple[dict, list
     items: list[ItemResult] = []
     recall_hits = mrr_sum = answerable = 0
     ndcg_sum = 0.0
+    wer_vals: list[float] = []
     returned_total = relevant_returned = stale_leaks = abstain_correct = 0
 
     for g in golden:
@@ -79,6 +82,8 @@ def evaluate(retriever: HybridRetriever, golden: list[dict]) -> tuple[dict, list
             dcg = sum(r / math.log2(i + 1) for i, r in enumerate(rel, start=1))
             idcg = sum(1 / math.log2(i + 1) for i in range(1, sum(rel) + 1))
             ndcg_sum += (dcg / idcg) if idcg else 0.0
+            if g.get("reference_answer") and not res.abstained:
+                wer_vals.append(word_error_rate(g["reference_answer"], build_answer(res).text))
 
         passed = abstain_ok and not (set(ids) & forbidden) and (g["should_abstain"] or rank is not None)
         items.append(ItemResult(g["id"], g["question"], passed, res.abstained,
@@ -96,6 +101,7 @@ def evaluate(retriever: HybridRetriever, golden: list[dict]) -> tuple[dict, list
         "precision_at_k": round(relevant_returned / returned_total, 4) if returned_total else 0.0,
         "mrr": round(mrr_sum / answerable, 4) if answerable else 0.0,
         "ndcg_at_k": round(ndcg_sum / answerable, 4) if answerable else 0.0,
+        "wer_extractive": round(sum(wer_vals) / len(wer_vals), 4) if wer_vals else None,
         "abstain_acc": round(abstain_correct / len(golden), 4),
         "stale_leaks": stale_leaks,
         "answer_precision": round(tp / len(answered), 4) if answered else 0.0,
@@ -107,19 +113,19 @@ def evaluate(retriever: HybridRetriever, golden: list[dict]) -> tuple[dict, list
     return metrics, items
 
 
-def evaluate_generation(retriever: HybridRetriever, golden: list[dict], chain, max_tokens: int = 300) -> tuple[dict, list[dict]]:
+def evaluate_generation(retriever: HybridRetriever, golden: list[dict], chain, max_tokens: int = 300, stream: bool = False) -> tuple[dict, list[dict]]:
     """Run the golden questions through the LLM and score every answer. Spends tokens: one call per item.
 
     Measures what retrieval metrics cannot: whether the generated text stays inside its sources.
     """
     from .llm import generate_answer
-    from .metrics import assess_answer, percentile
+    from .metrics import assess_answer
 
     rows: list[dict] = []
     for g in golden:
         t0 = time.perf_counter()
         res = retriever.retrieve(g["question"])
-        ans, comp = generate_answer(g["question"], res, chain, max_tokens=max_tokens)
+        ans, comp = generate_answer(g["question"], res, chain, max_tokens=max_tokens, stream=stream)
         ms = (time.perf_counter() - t0) * 1000
         q = assess_answer(ans.text, res.hits) if not ans.escalated else None
         rows.append({
@@ -132,6 +138,8 @@ def evaluate_generation(retriever: HybridRetriever, golden: list[dict], chain, m
             "unsupported": (q.unsupported_numbers + q.unsupported_codes) if q else [],
             "tokens_in": comp.tokens_in if comp else 0, "tokens_out": comp.tokens_out if comp else 0,
             "cost_usd": comp.cost_usd if comp else 0.0, "latency_ms": round(ms, 1),
+            "ttft_ms": comp.ttft_ms if comp else None, "tokens_per_s": comp.tokens_per_s if comp else None,
+            "wer": word_error_rate(g["reference_answer"], ans.text) if (g.get("reference_answer") and not ans.escalated) else None,
         })
     judged = [r for r in rows if r["faithful"] is not None]
     cited = [r["citation_accuracy"] for r in rows if r["citation_accuracy"] is not None]
@@ -147,6 +155,10 @@ def evaluate_generation(retriever: HybridRetriever, golden: list[dict], chain, m
         "cost_usd": round(sum(r["cost_usd"] for r in rows), 5),
         "tokens_in": sum(r["tokens_in"] for r in rows),
         "tokens_out": sum(r["tokens_out"] for r in rows),
+        "wer_avg": round(sum(r["wer"] for r in rows if r["wer"] is not None) / max(1, sum(1 for r in rows if r["wer"] is not None)), 4) if any(r["wer"] is not None for r in rows) else None,
+        "ttft_p50": round(percentile([r["ttft_ms"] for r in rows if r["ttft_ms"] is not None], 50), 1) if any(r["ttft_ms"] is not None for r in rows) else None,
+        "ttft_p95": round(percentile([r["ttft_ms"] for r in rows if r["ttft_ms"] is not None], 95), 1) if any(r["ttft_ms"] is not None for r in rows) else None,
+        "tokens_per_s_avg": round(sum(r["tokens_per_s"] for r in rows if r["tokens_per_s"]) / max(1, sum(1 for r in rows if r["tokens_per_s"])), 1) if any(r["tokens_per_s"] for r in rows) else None,
     }
     return metrics, rows
 

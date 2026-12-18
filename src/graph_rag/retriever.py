@@ -213,7 +213,7 @@ class GraphRetriever:
 
 def build_graph_retriever(hybrid: HybridRetriever | None = None, docs=None, config: GraphConfig | None = None) -> GraphRetriever:
     """Build the graph for `hybrid`'s documents (or `docs`, or the default vault)."""
-    docs = docs or (hybrid.documents if hybrid is not None else load_documents())
+    docs = docs if docs is not None else (hybrid.documents if hybrid is not None else load_documents())   # [] means an empty corpus, not the default vault
     hybrid = hybrid or HybridRetriever(docs)
     doc_product = {d.doc_id: ("" if d.metadata.get("product", "all") == "all" else d.metadata["product"]) for d in docs}
     doc_ref = {d.metadata["ref_id"]: d.doc_id for d in docs if d.metadata.get("ref_id")}

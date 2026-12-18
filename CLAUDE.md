@@ -12,7 +12,8 @@ below a confidence threshold. Full design: [docs/design.md](docs/design.md).
 - **Testing status:** tests for the graph KB and the knowledge-base UI were written but NOT yet run (testing was deferred by request). Run `python3 -m pytest -q tests` first and fix what breaks. Retrieval changes since the last green run: model names are no longer code edges, hops start from a wider pool (`hop_seeds=8`, `max_code_df=25`), tickets in the vault are unaffected (no KB-/TKT-/PN- ids), but confirm the v2 vault baseline.
 - **Golden status (vault, v1):** recall@k 0.875, precision@k 0.25, MRR 0.78, abstain 1.0, stale leaks 0. g04 is a flagged known failure for both pipelines.
 - **Graph demo KB probe:** hybrid found 0/6 designed graph questions, GraphRAG 6/6, controls 4/4 in both (tuned on these same questions; needs held-out questions).
-- **Not built:** semantic response cache, streaming first-token latency, word error rate, throughput-in-LLM-mode, embedder A/B (MiniLM is installed locally), query triage / model router, 100-item golden set, untuned graph weights.
+- **Built, untested:** semantic response cache (`cache.py`, entity/context/config guards, optional LLM verify), streaming first-token latency and tokens/s (opt-in), word error rate with golden `reference_answer`s, retrieval-throughput benchmark, embedder A/B tool (`ab_embedder.py`, not run). Cache and streaming are wired into the Developer tab.
+- **Not built:** query triage / model router, 100-item golden set, tuned graph weights, adopting MiniLM for retrieval (decide from `docs/embedder_ab.md` after running the A/B).
 - **Blocked:** the OpenRouter org guardrail returns 404 for Gemini/Gemma/Nemotron; do not try to bypass it.
 
 ## Layout
@@ -107,3 +108,6 @@ Run and log each of these: prompt injection inside a retrieved document; attempt
 - Every graph candidate must pass `hybrid.allowed` (access tier, newest version, quarantine). The graph must never widen what a customer can see.
 - A `graph` question that hybrid also answers means the vocabulary gap is too small: reword the question or the data, do not tune the graph to pass it. Do not loosen the abstain gate to make conversational questions pass.
 - Commands: `python3 scripts/generate_graph_kb.py`, `PYTHONPATH=src python3 -m graph_rag.kb_eval`, `PYTHONPATH=src python3 -m graph_rag.compare`, `PYTHONPATH=src python3 -m redteam --label after`, `PYTHONPATH=src python3 -m hybrid_rag.evaluate --pipeline v2`.
+- Cache rules: never cache internal, quarantined, fallback-model, escalated or hallucination-flagged answers; bypass the cache while an outage is simulated and in golden/comparison LLM runs; a non-identical question needs the entity guard, the context guard and the config guard to pass. Cache hits do not count in faithfulness averages.
+- Streaming is opt-in because the existing LLM tests fake `httpx.post`; streaming uses `httpx.stream` (see `tests/test_streaming_wer.py`).
+- New commands: `PYTHONPATH=src python3 -m hybrid_rag.ab_embedder` (A/B, reads local MiniLM), `PYTHONPATH=src python3 -m graph_rag.compare --llm` (spends about 16 calls).

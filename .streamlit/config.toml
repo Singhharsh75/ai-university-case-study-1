@@ -1,0 +1,8 @@
+# Streamlit's default upload cap is 200 MB; the workspace allows up to 1 GB per file (MAX_UPLOAD_MB in .env is the server-side limit
+# that is actually enforced by workspace.store). Streamlit buffers an upload in memory before the app sees it.
+[server]
+maxUploadSize = 1024
+
+[theme]
+primaryColor = "#4f46e5"
+font = "sans serif"
