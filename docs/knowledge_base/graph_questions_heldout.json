@@ -1,0 +1,143 @@
+[
+ {
+  "id": "H1",
+  "kind": "graph",
+  "question": "The NX-P3 beeps continuously and shows NXE-8205, what size of module do I need?",
+  "expected_doc_ids": [
+   "kb-0601@1.0"
+  ],
+  "hops": 1,
+  "graph_path": "NXE-8205 -> NX-P3 manual 'Remove load. See KB-0601' -> KB-0601",
+  "why_hybrid_fails": "The manual entry never says how to size a module; the sizing table lives in KB-0601, which does not contain the code.",
+  "why_graph_works": "The first hit names the article by id; the graph follows that identifier."
+ },
+ {
+  "id": "H2",
+  "kind": "graph",
+  "question": "NX-200 port blocked and blinking amber, NXE-5410. How should I lay out the network so it does not happen again?",
+  "expected_doc_ids": [
+   "kb-0702@1.0"
+  ],
+  "hops": 1,
+  "graph_path": "NXE-5410 -> NX-200 manual 'Remove the loop. See KB-0702' -> KB-0702",
+  "why_hybrid_fails": "The manual explains the loop but the layout guidance is in KB-0702, which does not mention the code.",
+  "why_graph_works": "The first hit names the article by id; the graph follows that identifier."
+ },
+ {
+  "id": "H3",
+  "kind": "graph",
+  "question": "Portal says my NX-C5 is untrusted, NXE-6110. What do I do?",
+  "expected_doc_ids": [
+   "kb-0733@1.0"
+  ],
+  "hops": 1,
+  "graph_path": "NXE-6110 -> NX-C5 manual 'Renew it as described in KB-0733' -> KB-0733",
+  "why_hybrid_fails": "The procedure is in KB-0733, which never mentions NXE-6110.",
+  "why_graph_works": "The first hit names the article by id; the graph follows that identifier."
+ },
+ {
+  "id": "H4",
+  "kind": "graph",
+  "question": "I replaced the blower module in my NX-100 and it still overheats, how do I send it back?",
+  "expected_doc_ids": [
+   "kb-0815@1.0"
+  ],
+  "hops": 2,
+  "graph_path": "blower -> KB-0207 'start a warranty return as described in KB-0815' -> KB-0815",
+  "why_hybrid_fails": "KB-0207 covers the blower; the return steps are two documents away.",
+  "why_graph_works": "The first hit names the article by id; the graph follows that identifier."
+ },
+ {
+  "id": "H5",
+  "kind": "graph",
+  "question": "NX-200 shuts itself off in a dusty workshop, what room conditions does it need?",
+  "expected_doc_ids": [
+   "kb-0840@1.0"
+  ],
+  "hops": 1,
+  "graph_path": "NX-200 manual 'See KB-0840 for environment limits' -> KB-0840",
+  "why_hybrid_fails": "The manual gives a cleaning interval but the environment limits are in KB-0840.",
+  "why_graph_works": "The first hit names the article by id; the graph follows that identifier."
+ },
+ {
+  "id": "H6",
+  "kind": "graph",
+  "question": "The NX-P3 battery LED is red and capacity is under 60 percent, how long do these packs last and what do I order?",
+  "expected_doc_ids": [
+   "kb-0601@1.0",
+   "nxp3-power-module-manual@1.2"
+  ],
+  "hops": 1,
+  "graph_path": "PN-4100 shared between the NX-P3 manual and KB-0601",
+  "why_hybrid_fails": "Battery ageing is in KB-0601 under the part number; the manual says to replace the pack.",
+  "why_graph_works": "The first hit names the article by id; the graph follows that identifier."
+ },
+ {
+  "id": "H7",
+  "kind": "graph",
+  "question": "How many minutes will the NX-P3 keep the NX-200 running with 12 cameras attached?",
+  "expected_doc_ids": [
+   "kb-0601@1.0"
+  ],
+  "hops": 1,
+  "graph_path": "NX-P3 manual 'Use the sizing tables in KB-0601' -> KB-0601 runtime table",
+  "why_hybrid_fails": "The manual defers to KB-0601 for runtime figures.",
+  "why_graph_works": "The first hit names the article by id; the graph follows that identifier."
+ },
+ {
+  "id": "H8",
+  "kind": "control",
+  "question": "How do I renew the device certificate from the portal?",
+  "expected_doc_ids": [
+   "kb-0733@1.0"
+  ],
+  "hops": 0,
+  "graph_path": "direct lexical match",
+  "why_hybrid_fails": "",
+  "why_graph_works": "Control: both pipelines should answer this."
+ },
+ {
+  "id": "H9",
+  "kind": "control",
+  "question": "What are the typical power loads of the NX-100 and the NX-C5 camera?",
+  "expected_doc_ids": [
+   "kb-0601@1.0"
+  ],
+  "hops": 0,
+  "graph_path": "direct lexical match",
+  "why_hybrid_fails": "",
+  "why_graph_works": "Control: both pipelines should answer this."
+ },
+ {
+  "id": "H10",
+  "kind": "control",
+  "question": "How long is the hardware warranty on Nimbus Edge products?",
+  "expected_doc_ids": [
+   "kb-0815@1.0"
+  ],
+  "hops": 0,
+  "graph_path": "direct lexical match",
+  "why_hybrid_fails": "",
+  "why_graph_works": "Control: both pipelines should answer this."
+ },
+ {
+  "id": "H11",
+  "kind": "abstain",
+  "question": "What is the best pizza topping?",
+  "expected_doc_ids": [],
+  "hops": 0,
+  "graph_path": "none",
+  "why_hybrid_fails": "",
+  "why_graph_works": "Out of scope: both pipelines must abstain."
+ },
+ {
+  "id": "H12",
+  "kind": "abstain",
+  "question": "What does error NXE-9999 mean?",
+  "expected_doc_ids": [],
+  "hops": 0,
+  "graph_path": "none",
+  "why_hybrid_fails": "",
+  "why_graph_works": "Unknown code: both pipelines must abstain, not guess."
+ }
+]

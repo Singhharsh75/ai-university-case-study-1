@@ -14,8 +14,9 @@ from hybrid_rag.data import load_golden  # noqa: E402
 from hybrid_rag.evaluate import BASELINE_PATH, compare_to_baseline, default_retriever, evaluate  # noqa: E402
 
 
-def test_golden_set_has_ten_items():
-    assert len(load_golden()) == 10
+def test_golden_set_has_one_hundred_items():
+    g = load_golden()
+    assert len(g) == 100 and len({x["id"] for x in g}) == 100
 
 
 def test_every_golden_item_passes_except_known_failures():

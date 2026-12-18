@@ -15,7 +15,7 @@ from .corpus import Document
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 VAULT_DIR = DATA_DIR / "knowledge_vault"
 KB_DIR = DATA_DIR.parent / "docs" / "knowledge_base"     # graph demo knowledge base: linked manuals, wiki articles, tickets
-NON_DOCUMENTS = {"README.md", "test_questions.md", "RESULTS.md"}
+NON_DOCUMENTS = {"README.md", "RESULTS.md", "RESULTS_HELDOUT.md", "RESULTS_MINILM.md", "RESULTS_HELDOUT_MINILM.md", "test_questions.md"}
 _FRONT = re.compile(r"\A---\n(.*?)\n---\n(.*)\Z", re.S)
 _REQUIRED = ("doc_id", "doc_family", "version", "source_type")
 

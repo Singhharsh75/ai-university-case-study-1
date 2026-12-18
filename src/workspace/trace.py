@@ -25,6 +25,10 @@ def build_trace(mode: str, svc, served, cfg, relation_labels: dict | None = None
         "final": [{"chunk": h.chunk.chunk_id, "section": h.chunk.section, "score": round(h.fused_score, 4),
                    "keyword": round(h.bm25_score, 2), "semantic": round(h.dense_score, 3), "via": list(h.via)} for h in hits],
     }
+    if (result.meta or {}).get("answerability"):
+        t["answerability"] = result.meta["answerability"]
+    if getattr(svc, "route", None) is not None:
+        t["route"] = {"route": svc.route.route, "model": svc.route.model or "none", "why": svc.route.reasons, "suggest_graph": svc.route.suggest_graph}
     if comp:
         t["tokens"] = {"in": comp.tokens_in, "out": comp.tokens_out}
         t["used_fallback_model"] = bool(comp.used_fallback)

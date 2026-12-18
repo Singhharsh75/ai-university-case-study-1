@@ -1,0 +1,83 @@
+{
+ "generated": "2026-12-18 09:07",
+ "n_golden": 100,
+ "n_probe": 45,
+ "verdict": {
+  "adopt": false,
+  "reasons": [
+   "golden items that passed with hashing but fail with MiniLM: ['g03', 'g32']"
+  ]
+ },
+ "hashing": {
+  "threshold": 0.55,
+  "metrics": {
+   "n_items": 100,
+   "recall_at_k": 0.9277,
+   "precision_at_k": 0.525,
+   "mrr": 0.8283,
+   "ndcg_at_k": 0.844,
+   "wer_extractive": 2.0507,
+   "abstain_acc": 0.94,
+   "stale_leaks": 0,
+   "answer_precision": 0.9639,
+   "answer_recall": 0.9639,
+   "false_abstain_rate": 0.0361,
+   "false_answer_rate": 0.1765
+  },
+  "passed": 91,
+  "probe": {
+   "false_abstain": 0,
+   "n_in": 30,
+   "false_answer": 1,
+   "n_out": 15,
+   "correct": 44
+  },
+  "build_s": 0.15,
+  "latency_ms": 0.55,
+  "failed_ids": [
+   "g04",
+   "g54",
+   "g56",
+   "g57",
+   "g62",
+   "g69",
+   "g90",
+   "g91",
+   "g97"
+  ]
+ },
+ "minilm": {
+  "threshold": 0.5,
+  "metrics": {
+   "n_items": 100,
+   "recall_at_k": 0.9759,
+   "precision_at_k": 0.6054,
+   "mrr": 0.9277,
+   "ndcg_at_k": 0.9219,
+   "wer_extractive": 1.78,
+   "abstain_acc": 0.97,
+   "stale_leaks": 0,
+   "answer_precision": 0.9651,
+   "answer_recall": 1.0,
+   "false_abstain_rate": 0.0,
+   "false_answer_rate": 0.1765
+  },
+  "passed": 95,
+  "probe": {
+   "false_abstain": 0,
+   "n_in": 30,
+   "false_answer": 1,
+   "n_out": 15,
+   "correct": 44
+  },
+  "build_s": 12.36,
+  "latency_ms": 14.1,
+  "failed_ids": [
+   "g03",
+   "g32",
+   "g90",
+   "g91",
+   "g97"
+  ]
+ }
+}

@@ -26,7 +26,7 @@ DEFAULTS = RetrieverConfig()
 GDEFAULTS = GraphConfig()
 KB_LABELS = {"vault": "Support vault (default)", "graph_kb": "Nimbus Edge graph demo knowledge base (docs/knowledge_base)"}
 KB_NAMES = {"vault": "Support vault", "uploads": "My documents", "graph_kb": "Nimbus Edge demo"}
-PAGES = ("AI Chat", "Document Library", "Knowledge Graph", "Conversation History", "Settings")
+PAGES = ("AI Chat", "Document Library", "Knowledge Graph", "Evaluation", "Conversation History", "Settings")
 DEV_PAGE = "Developer"
 
 SUGGESTIONS = [
@@ -37,7 +37,7 @@ SUGGESTIONS = [
 # Widget keys that must survive a page change. Streamlit drops the state of widgets that are not rendered in a run, and the
 # retrieval settings live in widgets on the Settings and Developer pages while the chat page reads them.
 KEEP_KEYS = ("top_k", "rrf_k", "min_dense_score", "latest_only", "include_internal", "w_code", "w_prod", "max_injected", "max_ref_injected", "w_ref",
-             "enrich_mode", "rollback_v1", "sim_graph_fail", "answer_mode", "force_outage", "temperature", "max_tokens", "stream_llm",
+             "enrich_mode", "rollback_v1", "sim_graph_fail", "answer_mode", "force_outage", "use_router", "answerability_check", "temperature", "max_tokens", "stream_llm",
              "cache_enabled", "cache_mode", "cache_sim", "cache_floor", "cache_ttl_h", "kb_choice", "obs_pipeline", "compare_q",
              "s_w_dense", "s_w_bm25", "s_sources", "s_mode", "s_theme", "theme", "kb_pick", "rag_mode")
 
@@ -209,8 +209,28 @@ def router_for_ui() -> PipelineRouter:
     return PipelineRouter(get_base_retriever(kb), get_graph_retriever(kb)).with_config(current_config(), current_graph_config())
 
 
+@st.cache_resource
+def _gate():
+    from hybrid_rag.answerability import build_gate
+    return build_gate()
+
+
+def answerability_default() -> bool:
+    return os.getenv("ANSWERABILITY_CHECK", "on").strip().lower() not in ("off", "0", "false", "no")
+
+
 def retriever_for(pipe: str):
-    """The retriever behind a mode: 'std' dense only, 'v1' hybrid, 'v2' GraphRAG (reference hops, then entity relationship paths)."""
+    """The retriever behind a mode: 'std' dense only, 'v1' hybrid, 'v2' GraphRAG (reference hops, then entity relationship paths).
+    In LLM answer mode the answerability gate wraps it (a model reads the passages and refuses if they lack the answer)."""
+    r = _retriever_for(pipe)
+    ss = st.session_state
+    if ss.get("answer_mode", "Extractive") == "LLM" and ss.get("answerability_check", answerability_default()) and os.getenv("OPENROUTER_API_KEY"):
+        from hybrid_rag.answerability import GatedRetriever
+        return GatedRetriever(r, _gate())
+    return r
+
+
+def _retriever_for(pipe: str):
     kb, cfg = current_kb(), current_config()
     base = get_base_retriever(kb).with_config(cfg)
     if pipe == "std":

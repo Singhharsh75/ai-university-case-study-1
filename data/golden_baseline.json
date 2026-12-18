@@ -1,14 +1,16 @@
 {
-  "n_items": 10,
-  "recall_at_k": 0.875,
-  "precision_at_k": 0.25,
-  "mrr": 0.7812,
-  "abstain_acc": 1.0,
+  "n_items": 100,
+  "recall_at_k": 0.9157,
+  "precision_at_k": 0.5222,
+  "mrr": 0.8163,
+  "ndcg_at_k": 0.832,
+  "evidence_recall_at_k": 0.7333,
+  "wer_extractive": 2.0754,
+  "abstain_acc": 0.93,
   "stale_leaks": 0,
-  "answer_precision": 1.0,
-  "answer_recall": 1.0,
-  "false_abstain_rate": 0.0,
-  "false_answer_rate": 0.0,
-  "_note": "Re-baselined 2026-12-12 after the corpus grew from 9 docs to the 146-doc synthetic vault (335 chunks). g04 is a known failure. answer_precision/recall and false_* rates added the same day; earlier values unchanged. See docs/design.md.",
-  "ndcg_at_k": 0.7938
+  "answer_precision": 0.9634,
+  "answer_recall": 0.9518,
+  "false_abstain_rate": 0.0482,
+  "false_answer_rate": 0.1765,
+  "_note": "Hybrid v1 baseline, rewritten 2026-12-18 on the 100-item golden set (offline HashingEmbedder). Earlier 10-item baseline: recall 0.875, MRR 0.7812. Rewritten because the golden set grew 10 -> 100 and error-code entries became one chunk each; failing items are flagged known_failure with a diagnosis."
 }

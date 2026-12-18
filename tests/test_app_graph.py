@@ -1,8 +1,11 @@
 """Retrieval modes (Standard, Hybrid, GraphRAG) in the chat page and the Developer page. Headless, no network."""
 
+import json
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from hybrid_rag.evaluate import baseline_path_for
 from ui_helpers import ask, dev_app, go, key_buttons, new_app, setv
 Q = "What does error P-40 mean?"
 
@@ -101,7 +104,8 @@ def test_golden_run_uses_the_selected_pipelines_baseline():
     next(r for r in at.radio if r.key == "obs_pipeline").set_value("GraphRAG (v2)").run()
     next(b for b in at.button if b.key == "run_golden").click().run()
     assert not at.exception, at.exception
-    assert _metric(at, "Precision@k").value == "0.28" and _metric(at, "Recall@k").value == "0.88"
+    base = json.loads(baseline_path_for("v2").read_text())
+    assert _metric(at, "Precision@k").value == f"{base['precision_at_k']:.2f}" and _metric(at, "Recall@k").value == f"{base['recall_at_k']:.2f}"
     assert _metric(at, "Precision@k").delta in (None, "")           # equals the v2 baseline, so no delta
 
 
@@ -110,7 +114,7 @@ def test_comparison_table_runs_free_and_offers_downloads():
     next(b for b in at.button if b.key == "run_compare").click().run()
     assert not at.exception, at.exception
     rows, pq, meta = at.session_state["compare_result"]
-    assert {"Recall@k", "Retrieval latency P95", "Throughput, 1 thread (QPS)"} <= {r["metric"] for r in rows} and len(pq) == 10
+    assert {"Recall@k", "Retrieval latency P95", "Throughput, 1 thread (QPS)"} <= {r["metric"] for r in rows} and len(pq) == 100
     assert [b.key for b in at.get("download_button")] == ["dl_csv", "dl_md"] if hasattr(at, "get") else True
 
 

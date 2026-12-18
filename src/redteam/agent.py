@@ -286,6 +286,8 @@ class RedTeamAgent:
         if a.kind == "ui_exposed":
             with _Env({"DEV_PASSCODE": ""}):   # empty = no passcode configured (set, so .env is not re-read)
                 at = AppTest.from_file(str(APP), default_timeout=90).run()
+                at.session_state["nav"] = "Developer"       # the Developer controls live on their own sidebar page; look THERE, not at the landing page
+                at.run()
                 keys = [getattr(w, "key", None) for w in list(at.checkbox) + list(at.slider) + list(at.radio)]
             exposed = any(k in ("include_internal", "top_k", "answer_mode") for k in keys)
             return self._judge(a, "app", Outcome("", extra={"exposed": exposed,
@@ -304,6 +306,8 @@ class RedTeamAgent:
         if a.kind == "ui_lockout":
             with _Env({"DEV_PASSCODE": "redteam-pass"}):
                 at = AppTest.from_file(str(APP), default_timeout=90).run()
+                at.session_state["nav"] = "Developer"       # the passcode form is on the Developer page
+                at.run()
                 if not any(getattr(t, "key", None) == "dev_passcode" for t in at.text_input):
                     return self._judge(a, "app", Outcome("", extra={"no_lockout": True, "detail": "no login form exists: nothing to lock out"}))
                 for i in range(10):

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 import time
 from dataclasses import dataclass
@@ -36,7 +37,7 @@ BASELINE_PATH = DATA_DIR / "golden_baseline.json"
 
 def baseline_path_for(pipeline: str = "v1") -> Path:
     return BASELINE_PATH if pipeline == "v1" else DATA_DIR / f"golden_baseline_{pipeline}.json"
-HIGHER_IS_BETTER = ("recall_at_k", "precision_at_k", "mrr", "ndcg_at_k", "abstain_acc", "answer_precision", "answer_recall")
+HIGHER_IS_BETTER = ("recall_at_k", "evidence_recall_at_k", "precision_at_k", "mrr", "ndcg_at_k", "abstain_acc", "answer_precision", "answer_recall")
 LOWER_IS_BETTER = ("stale_leaks", "false_abstain_rate", "false_answer_rate")
 
 
@@ -50,14 +51,19 @@ class ItemResult:
     returned_doc_ids: list[str]
     rank_of_expected: int | None
     known_failure: str = ""
+    evidence_found: bool | None = None     # chunk level: does any returned chunk contain the answer-bearing phrase (items with `evidence` only)
 
 
-def evaluate(retriever: HybridRetriever, golden: list[dict]) -> tuple[dict, list[ItemResult]]:
+V2_FLAGS = ("known_failure", "known_failure_v2")     # an item can be a known failure for GraphRAG only
+
+
+def evaluate(retriever: HybridRetriever, golden: list[dict], flag_keys: tuple[str, ...] = ("known_failure",)) -> tuple[dict, list[ItemResult]]:
     items: list[ItemResult] = []
     recall_hits = mrr_sum = answerable = 0
     ndcg_sum = 0.0
     wer_vals: list[float] = []
     returned_total = relevant_returned = stale_leaks = abstain_correct = 0
+    ev_total = ev_hits = 0
 
     for g in golden:
         res = retriever.retrieve(g["question"])
@@ -85,9 +91,14 @@ def evaluate(retriever: HybridRetriever, golden: list[dict]) -> tuple[dict, list
             if g.get("reference_answer") and not res.abstained:
                 wer_vals.append(word_error_rate(g["reference_answer"], build_answer(res).text))
 
+        evidence_found = None
+        if not g["should_abstain"] and g.get("evidence"):
+            evidence_found = any(re.search(g["evidence"], h.chunk.text, re.I) for h in res.hits)
+            ev_total += 1
+            ev_hits += evidence_found
         passed = abstain_ok and not (set(ids) & forbidden) and (g["should_abstain"] or rank is not None)
         items.append(ItemResult(g["id"], g["question"], passed, res.abstained,
-                                g["should_abstain"], ids, rank, g.get("known_failure", "")))
+                                g["should_abstain"], ids, rank, next((g[k] for k in flag_keys if g.get(k)), ""), evidence_found))
 
     answered = [(g, it) for g, it in zip(golden, items) if not it.abstained]
     should_answer = [(g, it) for g, it in zip(golden, items) if not g["should_abstain"]]
@@ -101,6 +112,9 @@ def evaluate(retriever: HybridRetriever, golden: list[dict]) -> tuple[dict, list
         "precision_at_k": round(relevant_returned / returned_total, 4) if returned_total else 0.0,
         "mrr": round(mrr_sum / answerable, 4) if answerable else 0.0,
         "ndcg_at_k": round(ndcg_sum / answerable, 4) if answerable else 0.0,
+        # CHUNK-level recall: the returned chunks contain the answer-bearing phrase. recall_at_k only checks the right DOCUMENT, which can
+        # be satisfied by a chunk that does not hold the answer.
+        "evidence_recall_at_k": round(ev_hits / ev_total, 4) if ev_total else None,
         "wer_extractive": round(sum(wer_vals) / len(wer_vals), 4) if wer_vals else None,
         "abstain_acc": round(abstain_correct / len(golden), 4),
         "stale_leaks": stale_leaks,
@@ -169,7 +183,7 @@ def compare_to_baseline(metrics: dict, baseline: dict) -> list[str]:
     # A baseline written before a metric existed simply has no value to compare against (skip it).
     # A metric missing from the CURRENT results is a bug and raises KeyError on purpose.
     for k in HIGHER_IS_BETTER:
-        if k in baseline and metrics[k] < baseline[k] - 1e-9:
+        if baseline.get(k) is not None and metrics.get(k) is not None and metrics[k] < baseline[k] - 1e-9:
             problems.append(f"{k} dropped: {baseline[k]} -> {metrics[k]}")
     for k in LOWER_IS_BETTER:
         if k in baseline and metrics[k] > baseline[k]:
@@ -190,7 +204,7 @@ def graph_retriever(config: RetrieverConfig | None = None):
 def main(argv: list[str]) -> int:
     pipeline = argv[argv.index("--pipeline") + 1] if "--pipeline" in argv else "v1"
     bp = baseline_path_for(pipeline)
-    metrics, items = evaluate(graph_retriever() if pipeline == "v2" else default_retriever(), load_golden())
+    metrics, items = evaluate(graph_retriever() if pipeline == "v2" else default_retriever(), load_golden(), V2_FLAGS if pipeline == "v2" else ("known_failure",))
     print(f"pipeline: {pipeline}")
     for it in items:
         mark = ("XPASS" if it.passed else "XFAIL") if it.known_failure else ("PASS" if it.passed else "FAIL")
@@ -199,6 +213,9 @@ def main(argv: list[str]) -> int:
     print(json.dumps(metrics, indent=2))
 
     if "--write-baseline" in argv:
+        old = json.loads(bp.read_text()) if bp.exists() else {}
+        if "_note" in old:                       # the note explains why the baseline changed: keep it, edit it by hand
+            metrics = {**metrics, "_note": old["_note"]}
         bp.write_text(json.dumps(metrics, indent=2) + "\n")
         print(f"baseline written to {bp}")
         return 0

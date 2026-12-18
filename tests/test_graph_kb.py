@@ -69,8 +69,10 @@ def test_generator_is_deterministic_and_files_were_not_hand_edited(tmp_path):
     gen = importlib.util.module_from_spec(spec); spec.loader.exec_module(gen)
     gen.ROOT = tmp_path / "kb"
     gen.main()
-    fresh = {p.relative_to(gen.ROOT): p.read_text() for p in gen.ROOT.rglob("*") if p.is_file() and p.name != "RESULTS.md"}
-    cur = {p.relative_to(KB_DIR): p.read_text() for p in KB_DIR.rglob("*") if p.is_file() and p.name != "RESULTS.md"}
+    # RESULTS*.md are measured output; graph_questions_heldout.json is hand-written AFTER the generator's questions, on purpose
+    skip = lambda p: p.name.startswith("RESULTS") or p.name == "graph_questions_heldout.json"      # noqa: E731
+    fresh = {p.relative_to(gen.ROOT): p.read_text() for p in gen.ROOT.rglob("*") if p.is_file() and not skip(p)}
+    cur = {p.relative_to(KB_DIR): p.read_text() for p in KB_DIR.rglob("*") if p.is_file() and not skip(p)}
     assert fresh == cur
 
 

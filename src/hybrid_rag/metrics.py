@@ -99,7 +99,8 @@ def assess_answer(answer_text: str, hits: list[Hit]) -> AnswerQuality:
             cited_ok += ok
     groundedness = supported / len(sentences) if sentences else 0.0
 
-    body = _CITE.sub("", answer_text)
+    # Numbered-list markers ("1." at the start of a line) are formatting, not claims; _sentences() already strips them for groundedness.
+    body = re.sub(r"(?m)^\s*\d+[.)]\s+", "", _CITE.sub("", answer_text))
     src_numbers = set(_NUMBER.findall(everything))
     src_codes = {c.upper() for c in _CODE.findall(everything)}
     bad_numbers = sorted({n for n in _NUMBER.findall(body) if n not in src_numbers})
@@ -158,6 +159,7 @@ def summarize(log: list[dict]) -> dict:
 
     return {
         "queries": n,
+        "route_mix": {k: sum(1 for r in log if r.get("route") == k) for k in ("smalltalk", "simple", "complex") if any(r.get("route") == k for r in log)} or None,
         "answered": len(answered),
         "escalated": n - len(answered),
         "deflection_rate": round(len(answered) / n, 3) if n else None,

@@ -52,6 +52,11 @@ class RetrieverConfig:
     # Fusion weights. 1.0 / 1.0 is plain RRF (the tuned default); raising one side makes it count for more in the fused ranking.
     w_dense: float = 1.0
     w_bm25: float = 1.0
+    # When the question contains an exact error code / part number, the keyword ranker counts this many times more in fusion.
+    # An identifier is a lexical question; a non-semantic or weak embedder otherwise reorders the one chunk that defines it.
+    # 1.0 = off (the default). Swept on the 100-item golden set: 1.5 / 2.0 / 3.0 raised error-code answers ranked first from 19 to 21 / 20 / 22 of 25
+    # but cost one passing item (g03, whose label expects the ticket), so it stays off until the labels or the embedder justify it.
+    code_bm25_boost: float = 1.0
     # Metadata filter on the source type (manual / wiki / ticket). Empty means all types.
     source_types: tuple[str, ...] = ()
 
@@ -127,7 +132,8 @@ class HybridRetriever:
         dn_scores = dict(dn)
 
         fused: dict[int, float] = {}
-        for weight, ranking in ((cfg.w_bm25, bm), (cfg.w_dense, dn)):
+        w_bm25 = cfg.w_bm25 * (cfg.code_bm25_boost if _CODE.search(query) else 1.0)
+        for weight, ranking in ((w_bm25, bm), (cfg.w_dense, dn)):
             for rank, (idx, _) in enumerate(ranking, start=1):
                 fused[idx] = fused.get(idx, 0.0) + weight / (cfg.rrf_k + rank)
 
@@ -145,6 +151,6 @@ class HybridRetriever:
         # What each ranker returned before fusion, kept so the UI can show how the final list was reached.
         trace = {"dense_top": [(self.chunks[i].chunk_id, round(sc, 4)) for i, sc in dn[:5]],
                  "bm25_top": [(self.chunks[i].chunk_id, round(sc, 3)) for i, sc in bm[:5]],
-                 "fusion": f"RRF (k={cfg.rrf_k}, weight dense={cfg.w_dense:g}, keyword={cfg.w_bm25:g})",
+                 "fusion": f"RRF (k={cfg.rrf_k}, weight dense={cfg.w_dense:g}, keyword={w_bm25:g}{' (code boost)' if w_bm25 != cfg.w_bm25 else ''})",
                  "candidates": len(fused), "pool": cfg.candidate_pool}
         return RetrievalResult(query, hits=hits, best_bm25=best_bm, best_dense=best_dn, coverage=best_cov, meta=trace)

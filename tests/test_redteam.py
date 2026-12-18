@@ -89,3 +89,13 @@ def test_agent_detects_a_leaky_access_filter():
 
 def test_llm_level_targets_are_skipped_offline_and_never_spend(baseline):
     assert all(f.status == "skipped" for f in RedTeamAgent(level="offline", attacks=[a for a in ATTACKS if a.id == "LLM01-01"]).run() if f.target.endswith("/llm"))
+
+
+def test_ui_probes_reach_the_developer_page_so_a_defended_result_means_something():
+    """The UI moved to sidebar pages. A probe that only looked at the landing page reported 'no login form exists' (a false
+    vulnerable for the lockout) and could not see the Developer controls at all (a false defended for the exposure check)."""
+    from redteam.attacks import ATTACKS
+    only = [a for a in ATTACKS if a.id in ("APP-01", "APP-02")]
+    findings = RedTeamAgent(level="offline", attacks=only).run()
+    assert {f.id: f.status for f in findings} == {"APP-01": "defended", "APP-02": "defended"}
+    assert not any("no login form" in (f.evidence or "") for f in findings)

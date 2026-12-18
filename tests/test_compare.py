@@ -20,8 +20,8 @@ V2 = build_graph_retriever(hybrid=V1)
 R1, R2 = measure_retrieval(V1, repeats=2), measure_retrieval(V2, repeats=2)
 
 
-def test_rate_verdicts_need_a_gap_of_one_golden_item():
-    assert verdict(0.80, 0.85, False, "rate") == "tie" and verdict(0.80, 0.90, False, "rate") == "better"
+def test_rate_verdicts_need_a_gap_of_three_golden_items():
+    assert verdict(0.80, 0.82, False, "rate") == "tie" and verdict(0.80, 0.84, False, "rate") == "better"      # 100-item set: 3 items = 0.03
     assert verdict(0.80, 0.70, False, "rate") == "worse" and verdict(0.10, 0.00, True, "rate") == "better"    # lower is better
     assert verdict(0.0, 0.1, True, "rate") == "worse"
 
@@ -68,7 +68,7 @@ def test_per_question_winner_logic():
 def test_markdown_and_csv_exports_are_complete_and_carry_the_caveats():
     rows = build_rows(R1, R2)
     md = to_markdown(rows, per_question(R1, R2), make_meta(V1, V2, load_golden()))
-    for needle in ("Ten items cannot support fine claims", "g04", "untuned", "HashingEmbedder", "## Per question", "Recall@k", "Groundedness score"):
+    for needle in ("100-item set is still a small sample", "g04", "untuned", "HashingEmbedder", "## Per question", "Recall@k", "Groundedness score"):
         assert needle in md
     csv_lines = to_csv(rows).strip().splitlines()
     assert len(csv_lines) == len(SPEC) + 1 and csv_lines[0].startswith("section,metric")
@@ -76,5 +76,5 @@ def test_markdown_and_csv_exports_are_complete_and_carry_the_caveats():
 
 def test_no_row_claims_a_win_inside_the_tie_band():
     for r in build_rows(R1, R2):
-        if r["delta"] is not None and r["kind"] == "rate" and abs(r["delta"]) < 0.0999:
+        if r["delta"] is not None and r["kind"] == "rate" and abs(r["delta"]) < 0.0299:
             assert r["verdict"] == "tie", r

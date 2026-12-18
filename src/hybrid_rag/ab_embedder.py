@@ -83,13 +83,13 @@ def to_markdown(res: dict) -> str:
     o = ["# Retrieval embedder A/B: HashingEmbedder vs MiniLM", "",
          f"Generated {time.strftime('%Y-%m-%d %H:%M')} by `python -m hybrid_rag.ab_embedder`. {len(res['golden'])} golden items, {res['n_probe']} probe queries. "
          "Everything is identical except the embedder and its separately tuned dense threshold.", "",
-         "**Read this first.** Ten golden items and a 45-query probe set are a small sample. The probe queries were also used earlier to choose the keyword-coverage "
+         "**Read this first.** The golden set and the 45-query probe set are small samples. The probe queries were also used earlier to choose the keyword-coverage "
          "gate, so they flatter the current setup. The adoption rule below is reported, not applied: no default was changed by this run.", "",
          "| | HashingEmbedder | MiniLM |", "|---|---|---|", f"| Best dense threshold (tuned here) | {h['best']['threshold']} | {m['best']['threshold']} |"]
     for k, label in (("recall_at_k", "Recall@k"), ("precision_at_k", "Precision@k"), ("mrr", "MRR"), ("ndcg_at_k", "nDCG@k"), ("abstain_acc", "Abstain accuracy"),
                      ("false_abstain_rate", "False-abstain rate (golden)"), ("false_answer_rate", "False-answer rate (golden)"), ("stale_leaks", "Stale leaks")):
         o.append(f"| {label} | {h['best']['metrics'][k]} | {m['best']['metrics'][k]} |")
-    o += [f"| Golden items passed | {sum(h['best']['items'].values())}/10 | {sum(m['best']['items'].values())}/10 |",
+    o += [f"| Golden items passed | {sum(h['best']['items'].values())}/{len(h["best"]["items"])} | {sum(m["best"]["items"].values())}/{len(m["best"]["items"])} |",
           f"| Probe: in-scope refused | {h['best']['probe']['false_abstain']}/{h['best']['probe']['n_in']} | {m['best']['probe']['false_abstain']}/{m['best']['probe']['n_in']} |",
           f"| Probe: out-of-scope answered | {h['best']['probe']['false_answer']}/{h['best']['probe']['n_out']} | {m['best']['probe']['false_answer']}/{m['best']['probe']['n_out']} |",
           f"| Index build time (s) | {h['build_s']} | {m['build_s']} |", f"| Median retrieval latency (ms) | {h['latency_ms']} | {m['latency_ms']} |", "",
@@ -114,10 +114,16 @@ def main(argv: list[str]) -> int:
         rows = sweep(r, golden, probes)
         b = best(rows)
         res[name] = {"rows": rows, "best": b, "build_s": build, "latency_ms": timing(r.with_config(dataclasses.replace(r.config, min_dense_score=b["threshold"])), golden)}
-        print(f"{name:8s} best threshold {b['threshold']}  golden passed {sum(b['items'].values())}/10  probe correct {b['probe']['correct']}/{res['n_probe']}")
+        print(f"{name:8s} best threshold {b['threshold']}  golden passed {sum(b["items"].values())}/{len(b["items"])}  probe correct {b['probe']['correct']}/{res['n_probe']}")
     res["verdict"] = verdict(res["hashing"]["best"], res["minilm"]["best"])
     print("MiniLM meets the adoption rule:" if res["verdict"][0] else "MiniLM does NOT meet the adoption rule:", res["verdict"][1] or "all conditions hold")
     (DATA_DIR.parent / "docs" / "embedder_ab.md").write_text(to_markdown(res))
+    summary = {"generated": time.strftime("%Y-%m-%d %H:%M"), "n_golden": len(golden), "n_probe": res["n_probe"], "verdict": {"adopt": res["verdict"][0], "reasons": res["verdict"][1]}}
+    for name in ("hashing", "minilm"):
+        b = res[name]["best"]
+        summary[name] = {"threshold": b["threshold"], "metrics": b["metrics"], "passed": sum(b["items"].values()), "probe": b["probe"],
+                         "build_s": res[name]["build_s"], "latency_ms": res[name]["latency_ms"], "failed_ids": sorted(k for k, v in b["items"].items() if not v)}
+    (DATA_DIR / "embedder_ab.json").write_text(json.dumps(summary, indent=1, default=str) + "\n")
     print("wrote docs/embedder_ab.md")
     return 0
 

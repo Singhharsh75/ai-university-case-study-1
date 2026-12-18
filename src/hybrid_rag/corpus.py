@@ -64,8 +64,13 @@ def chunk_document(doc: Document) -> list[Chunk]:
     else:  # manual
         pieces = _split_manual(doc.text)
 
+    product = str(doc.metadata.get("product", "")).strip()
     chunks = []
     for i, (section, text) in enumerate(p for p in pieces if p[1]):
+        # Contextual prefix: an error-code entry on its own never names the product, so a query like "X1 router shows E-2001"
+        # matched tickets that do. Naming the product inside the chunk keeps the entry findable by the question a customer asks.
+        if doc.source_type == "manual" and product and _ERROR_LINE.match(text):
+            text = f"{product}. {text}"
         chunks.append(Chunk(
             chunk_id=f"{doc.doc_id}#{i}",
             doc_id=doc.doc_id,
@@ -106,8 +111,32 @@ def _split_manual(text: str) -> list[tuple[str, str]]:
     # Long sections are split at step boundaries so a single procedure never gets cut mid-step.
     out: list[tuple[str, str]] = []
     for name, body in pieces:
-        out.extend(_split_steps(name, body, max_lines=12))
+        if name.lower() == "error codes":
+            out.extend(_split_error_codes(name, body))
+        else:
+            out.extend(_split_steps(name, body, max_lines=12))
     return out
+
+
+_ERROR_LINE = re.compile(r"^\s*Error\s+([A-Z]{1,3}-\d+)\b")
+
+
+def _split_error_codes(name: str, body: str) -> list[tuple[str, str]]:
+    """An error-code section is a lookup table: each entry is its own chunk.
+
+    One chunk per section buried a code in four other codes' text, so BM25 length normalisation ranked short tickets that
+    merely mention the code above the manual that defines it. Lines that are not an entry stay attached to the section header.
+    """
+    head, entries = [], []
+    for line in body.splitlines():
+        m = _ERROR_LINE.match(line)
+        if m:
+            entries.append((f"{name} {m.group(1)}", line.strip()))
+        elif line.strip() and not entries:
+            head.append(line)
+    if not entries:
+        return [(name, body)]
+    return ([(name, "\n".join(head).strip())] if len(head) > 1 else []) + entries
 
 
 def _split_steps(name: str, body: str, max_lines: int) -> list[tuple[str, str]]:

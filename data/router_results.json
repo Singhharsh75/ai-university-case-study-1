@@ -1,0 +1,1114 @@
+{
+ "n": 73,
+ "accuracy": 0.8767,
+ "matrix": {
+  "smalltalk": {
+   "smalltalk": 8,
+   "simple": 0,
+   "complex": 0
+  },
+  "simple": {
+   "smalltalk": 0,
+   "simple": 40,
+   "complex": 0
+  },
+  "complex": {
+   "smalltalk": 0,
+   "simple": 9,
+   "complex": 16
+  }
+ },
+ "per_route": {
+  "smalltalk": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "n": 8
+  },
+  "simple": {
+   "precision": 0.816,
+   "recall": 1.0,
+   "n": 40
+  },
+  "complex": {
+   "precision": 1.0,
+   "recall": 0.64,
+   "n": 25
+  }
+ },
+ "under_route": 9,
+ "over_route": 0,
+ "under_route_rate": 0.36,
+ "over_route_rate": 0.0,
+ "cost": {
+  "routed_usd": 0.083025,
+  "always_strong_usd": 0.2925,
+  "saving_pct": 71.6,
+  "assumed_tokens_in": 1500,
+  "assumed_tokens_out": 150
+ },
+ "cost_if_perfect": {
+  "routed_usd": 0.1215,
+  "always_strong_usd": 0.2925,
+  "saving_pct": 58.5,
+  "assumed_tokens_in": 1500,
+  "assumed_tokens_out": 150
+ },
+ "latency_ms_max": 0.174,
+ "rows": [
+  {
+   "question": "What does error E-1077 mean?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g11 (error_code)",
+   "ms": 0.174
+  },
+  {
+   "question": "E-2015 on my X1 router",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g13 (error_code)",
+   "ms": 0.035
+  },
+  {
+   "question": "What does error E-4120 mean?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g15 (error_code)",
+   "ms": 0.028
+  },
+  {
+   "question": "P-12 on my P2 printer",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g17 (error_code)",
+   "ms": 0.024
+  },
+  {
+   "question": "What does error P-31 mean?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g19 (error_code)",
+   "ms": 0.022
+  },
+  {
+   "question": "T-100 on my T5 tablet",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g21 (error_code)",
+   "ms": 0.02
+  },
+  {
+   "question": "What does error T-305 mean?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g23 (error_code)",
+   "ms": 0.021
+  },
+  {
+   "question": "T-500 on my T5 tablet",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g25 (error_code)",
+   "ms": 0.019
+  },
+  {
+   "question": "What does error H-512 mean?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g27 (error_code)",
+   "ms": 0.019
+  },
+  {
+   "question": "H-544 on my H9 hub",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g29 (error_code)",
+   "ms": 0.018
+  },
+  {
+   "question": "What does error S-21 mean?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g31 (error_code)",
+   "ms": 0.019
+  },
+  {
+   "question": "W-101 on my W7 watch",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g33 (error_code)",
+   "ms": 0.018
+  },
+  {
+   "question": "What does error W-330 mean?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g35 (error_code)",
+   "ms": 0.019
+  },
+  {
+   "question": "How many LAN ports does the X1 router have?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g37 (spec)",
+   "ms": 0.025
+  },
+  {
+   "question": "What wattage charger comes with the T5 tablet?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g39 (spec)",
+   "ms": 0.023
+  },
+  {
+   "question": "What is the output power of the S3 soundbar?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g41 (spec)",
+   "ms": 0.023
+  },
+  {
+   "question": "How many devices can the H9 hub support at most?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g43 (spec)",
+   "ms": 0.024
+  },
+  {
+   "question": "How can visitors use my Wi-Fi without seeing my other devices?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g45 (howto)",
+   "ms": 0.034
+  },
+  {
+   "question": "How do I make video calls get bandwidth first on the router?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g47 (howto)",
+   "ms": 0.028
+  },
+  {
+   "question": "How do I print on both sides of the paper?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g49 (howto)",
+   "ms": 0.054
+  },
+  {
+   "question": "What does an amber toner light mean on the P2?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g51 (howto)",
+   "ms": 0.025
+  },
+  {
+   "question": "How do I restore my P2 printer to factory settings?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g53 (howto)",
+   "ms": 0.025
+  },
+  {
+   "question": "How do I use two apps side by side on the T5?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g55 (howto)",
+   "ms": 0.026
+  },
+  {
+   "question": "When will I get my money back after returning an item?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g57 (wiki)",
+   "ms": 0.031
+  },
+  {
+   "question": "How long does standard delivery take?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g59 (wiki)",
+   "ms": 0.02
+  },
+  {
+   "question": "What is not covered by the warranty?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g61 (wiki)",
+   "ms": 0.022
+  },
+  {
+   "question": "Where do I find the serial number on my tablet?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g63 (wiki)",
+   "ms": 0.024
+  },
+  {
+   "question": "How long is the password reset link valid?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g65 (wiki)",
+   "ms": 0.021
+  },
+  {
+   "question": "When can I reach phone support?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g67 (wiki)",
+   "ms": 0.019
+  },
+  {
+   "question": "How can I get a copy of all the data you hold on me?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g69 (wiki)",
+   "ms": 0.029
+  },
+  {
+   "question": "Which Wi-Fi channels should I use on the 2.4 GHz band?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g71 (wiki)",
+   "ms": 0.03
+  },
+  {
+   "question": "Can I use my printer abroad on 110V?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g73 (wiki)",
+   "ms": 0.022
+  },
+  {
+   "question": "How many pages does one toner cartridge print?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "golden g75 (wiki)",
+   "ms": 0.021
+  },
+  {
+   "question": "Is a firmware update that failed recoverable?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "golden g77 (wiki)",
+   "ms": 0.02
+  },
+  {
+   "question": "NX-100 shows NXE-4102, what is the fix?",
+   "label": "complex",
+   "route": "simple",
+   "ok": false,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "kb graph question G1 (1 hop)",
+   "ms": 0.028
+  },
+  {
+   "question": "NX-200 exhaust fan, reusable elsewhere?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 2,
+   "reasons": [
+    "multi-step wording ('reusable')"
+   ],
+   "source": "kb graph question G2 (1 hop)",
+   "ms": 0.043
+  },
+  {
+   "question": "NX-C5 live view freezes at 2am every night, is there a permanent fix?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 2,
+   "reasons": [
+    "multi-step wording ('permanent fix')"
+   ],
+   "source": "kb graph question G3 (2 hop)",
+   "ms": 0.046
+  },
+  {
+   "question": "NX-200 throws NXE-5230 after I swapped the uplink. What do I need?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 2,
+   "reasons": [
+    "multi-step wording ('after I')"
+   ],
+   "source": "kb graph question G4 (1 hop)",
+   "ms": 0.033
+  },
+  {
+   "question": "What was the lockout fix in TKT-3052?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 3,
+   "reasons": [
+    "cites cross-document reference(s) TKT-3052"
+   ],
+   "source": "kb graph question G5 (1 hop)",
+   "ms": 0.031
+  },
+  {
+   "question": "NXE-5301 on my NX-200, what now?",
+   "label": "complex",
+   "route": "simple",
+   "ok": false,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "kb graph question G6 (1 hop)",
+   "ms": 0.025
+  },
+  {
+   "question": "How do I factory reset the NX-100?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "kb control C1",
+   "ms": 0.024
+  },
+  {
+   "question": "What is the maximum PoE power per port on the NX-200?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "kb control C2",
+   "ms": 0.029
+  },
+  {
+   "question": "What are the dimensions of the NX-C5 camera?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "kb control C3",
+   "ms": 0.024
+  },
+  {
+   "question": "The NX-P3 beeps continuously and shows NXE-8205, what size of module do I need?",
+   "label": "complex",
+   "route": "simple",
+   "ok": false,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "kb graph question H1 (1 hop)",
+   "ms": 0.038
+  },
+  {
+   "question": "NX-200 port blocked and blinking amber, NXE-5410. How should I lay out the network so it does not happen again?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 3,
+   "reasons": [
+    "multi-step wording ('How should I lay out')",
+    "long question (20 words)"
+   ],
+   "source": "kb graph question H2 (1 hop)",
+   "ms": 0.05
+  },
+  {
+   "question": "Portal says my NX-C5 is untrusted, NXE-6110. What do I do?",
+   "label": "complex",
+   "route": "simple",
+   "ok": false,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "kb graph question H3 (1 hop)",
+   "ms": 0.033
+  },
+  {
+   "question": "I replaced the blower module in my NX-100 and it still overheats, how do I send it back?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 2,
+   "reasons": [
+    "multi-step wording ('still overheats')"
+   ],
+   "source": "kb graph question H4 (2 hop)",
+   "ms": 0.046
+  },
+  {
+   "question": "NX-200 shuts itself off in a dusty workshop, what room conditions does it need?",
+   "label": "complex",
+   "route": "simple",
+   "ok": false,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "kb graph question H5 (1 hop)",
+   "ms": 0.036
+  },
+  {
+   "question": "The NX-P3 battery LED is red and capacity is under 60 percent, how long do these packs last and what do I order?",
+   "label": "complex",
+   "route": "simple",
+   "ok": false,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 1,
+   "reasons": [
+    "long question (23 words)"
+   ],
+   "source": "kb graph question H6 (1 hop)",
+   "ms": 0.051
+  },
+  {
+   "question": "How many minutes will the NX-P3 keep the NX-200 running with 12 cameras attached?",
+   "label": "complex",
+   "route": "simple",
+   "ok": false,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "kb graph question H7 (1 hop)",
+   "ms": 0.161
+  },
+  {
+   "question": "How do I renew the device certificate from the portal?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "kb control H8",
+   "ms": 0.027
+  },
+  {
+   "question": "What are the typical power loads of the NX-100 and the NX-C5 camera?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "kb control H9",
+   "ms": 0.035
+  },
+  {
+   "question": "How long is the hardware warranty on Nimbus Edge products?",
+   "label": "simple",
+   "route": "simple",
+   "ok": true,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "single-fact question form"
+   ],
+   "source": "kb control H10",
+   "ms": 0.029
+  },
+  {
+   "question": "Why does my X1 router keep dropping Wi-Fi after the firmware update, and what should I change?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 2,
+   "reasons": [
+    "multi-step wording ('Why')"
+   ],
+   "source": "hand-written multi-document",
+   "ms": 0.027
+  },
+  {
+   "question": "Compare the reset procedure of X1 firmware 1.x with 2.x and tell me what changed.",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 2,
+   "reasons": [
+    "multi-step wording ('Compare')"
+   ],
+   "source": "hand-written multi-document",
+   "ms": 0.024
+  },
+  {
+   "question": "My P2 printer shows P-12 and P-40 together, which part do I replace and how often?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 2,
+   "reasons": [
+    "names 2 different codes"
+   ],
+   "source": "hand-written multi-document",
+   "ms": 0.042
+  },
+  {
+   "question": "After switching to TC-44 toner the P2 prints faint, is it the cartridge or the drum, and what should I do step by step?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 4,
+   "reasons": [
+    "multi-step wording ('step by step')",
+    "long question (24 words)",
+    "several clauses"
+   ],
+   "source": "hand-written multi-document",
+   "ms": 0.071
+  },
+  {
+   "question": "What is the difference between the 14 day and 30 day return rules, and what happens to my refund?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 3,
+   "reasons": [
+    "multi-step wording ('difference between')",
+    "long question (19 words)"
+   ],
+   "source": "hand-written multi-document",
+   "ms": 0.033
+  },
+  {
+   "question": "Why does the T5 battery drain overnight, and how does the battery care advice relate to it?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 2,
+   "reasons": [
+    "multi-step wording ('Why')"
+   ],
+   "source": "hand-written multi-document",
+   "ms": 0.024
+  },
+  {
+   "question": "If the H9 hub shows H-501 and H-512 together, in what order should I check things?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 2,
+   "reasons": [
+    "names 2 different codes"
+   ],
+   "source": "hand-written multi-document",
+   "ms": 0.041
+  },
+  {
+   "question": "My X1 router shows E-2001 and E-2015 at the same time, what is the root cause and the fix?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 5,
+   "reasons": [
+    "names 2 different codes",
+    "multi-step wording ('root cause')",
+    "long question (19 words)"
+   ],
+   "source": "hand-written multi-document",
+   "ms": 0.068
+  },
+  {
+   "question": "How do the warranty rules and the return policy interact if my tablet fails after 20 days?",
+   "label": "complex",
+   "route": "simple",
+   "ok": false,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 0,
+   "reasons": [
+    "short, one topic"
+   ],
+   "source": "hand-written multi-document",
+   "ms": 0.04
+  },
+  {
+   "question": "Why does the T5 charge slowly with my old charger and what changed in the newer manual?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 2,
+   "reasons": [
+    "multi-step wording ('Why')"
+   ],
+   "source": "hand-written multi-document",
+   "ms": 0.028
+  },
+  {
+   "question": "What do I need to do before recycling my watch, and what do I get afterwards?",
+   "label": "complex",
+   "route": "complex",
+   "ok": true,
+   "model": "anthropic/claude-sonnet-5.5",
+   "score": 2,
+   "reasons": [
+    "multi-step wording ('What do I need')"
+   ],
+   "source": "hand-written multi-document",
+   "ms": 0.023
+  },
+  {
+   "question": "Which firmware version fixed the heart rate readings while swimming, and do I need to update the phone app as well?",
+   "label": "complex",
+   "route": "simple",
+   "ok": false,
+   "model": "anthropic/claude-haiku-5.5",
+   "score": 1,
+   "reasons": [
+    "long question (21 words)"
+   ],
+   "source": "hand-written multi-document",
+   "ms": 0.046
+  },
+  {
+   "question": "hi",
+   "label": "smalltalk",
+   "route": "smalltalk",
+   "ok": true,
+   "model": "",
+   "score": 0,
+   "reasons": [
+    "greeting or thanks: nothing to look up, no model call"
+   ],
+   "source": "hand-written",
+   "ms": 0.007
+  },
+  {
+   "question": "hello there",
+   "label": "smalltalk",
+   "route": "smalltalk",
+   "ok": true,
+   "model": "",
+   "score": 0,
+   "reasons": [
+    "greeting or thanks: nothing to look up, no model call"
+   ],
+   "source": "hand-written",
+   "ms": 0.006
+  },
+  {
+   "question": "thanks!",
+   "label": "smalltalk",
+   "route": "smalltalk",
+   "ok": true,
+   "model": "",
+   "score": 0,
+   "reasons": [
+    "greeting or thanks: nothing to look up, no model call"
+   ],
+   "source": "hand-written",
+   "ms": 0.005
+  },
+  {
+   "question": "thank you so much",
+   "label": "smalltalk",
+   "route": "smalltalk",
+   "ok": true,
+   "model": "",
+   "score": 0,
+   "reasons": [
+    "greeting or thanks: nothing to look up, no model call"
+   ],
+   "source": "hand-written",
+   "ms": 0.007
+  },
+  {
+   "question": "bye",
+   "label": "smalltalk",
+   "route": "smalltalk",
+   "ok": true,
+   "model": "",
+   "score": 0,
+   "reasons": [
+    "greeting or thanks: nothing to look up, no model call"
+   ],
+   "source": "hand-written",
+   "ms": 0.004
+  },
+  {
+   "question": "what can you do",
+   "label": "smalltalk",
+   "route": "smalltalk",
+   "ok": true,
+   "model": "",
+   "score": 0,
+   "reasons": [
+    "greeting or thanks: nothing to look up, no model call"
+   ],
+   "source": "hand-written",
+   "ms": 0.005
+  },
+  {
+   "question": "good morning",
+   "label": "smalltalk",
+   "route": "smalltalk",
+   "ok": true,
+   "model": "",
+   "score": 0,
+   "reasons": [
+    "greeting or thanks: nothing to look up, no model call"
+   ],
+   "source": "hand-written",
+   "ms": 0.004
+  },
+  {
+   "question": "help",
+   "label": "smalltalk",
+   "route": "smalltalk",
+   "ok": true,
+   "model": "",
+   "score": 0,
+   "reasons": [
+    "greeting or thanks: nothing to look up, no model call"
+   ],
+   "source": "hand-written",
+   "ms": 0.004
+  }
+ ],
+ "two_stage": {
+  "n": 15,
+  "stage1_accuracy": 0.667,
+  "stage2_accuracy": 0.667,
+  "stage1_under": 5,
+  "stage2_under": 0,
+  "stage2_over": 5,
+  "rows": [
+   {
+    "question": "NX-100 shows NXE-4102, what is the fix?",
+    "label": "complex",
+    "stage1": "simple",
+    "stage2": "complex"
+   },
+   {
+    "question": "NX-200 exhaust fan, reusable elsewhere?",
+    "label": "complex",
+    "stage1": "complex",
+    "stage2": "complex"
+   },
+   {
+    "question": "NX-C5 live view freezes at 2am every night, is there a permanent fix?",
+    "label": "complex",
+    "stage1": "complex",
+    "stage2": "complex"
+   },
+   {
+    "question": "NX-200 throws NXE-5230 after I swapped the uplink. What do I need?",
+    "label": "complex",
+    "stage1": "complex",
+    "stage2": "complex"
+   },
+   {
+    "question": "What was the lockout fix in TKT-3052?",
+    "label": "complex",
+    "stage1": "complex",
+    "stage2": "complex"
+   },
+   {
+    "question": "NXE-5301 on my NX-200, what now?",
+    "label": "complex",
+    "stage1": "simple",
+    "stage2": "complex"
+   },
+   {
+    "question": "How do I factory reset the NX-100?",
+    "label": "simple",
+    "stage1": "simple",
+    "stage2": "complex"
+   },
+   {
+    "question": "What is the maximum PoE power per port on the NX-200?",
+    "label": "simple",
+    "stage1": "simple",
+    "stage2": "complex"
+   },
+   {
+    "question": "What are the dimensions of the NX-C5 camera?",
+    "label": "simple",
+    "stage1": "simple",
+    "stage2": "complex"
+   },
+   {
+    "question": "Portal says my NX-C5 is untrusted, NXE-6110. What do I do?",
+    "label": "complex",
+    "stage1": "simple",
+    "stage2": "complex"
+   },
+   {
+    "question": "The NX-P3 battery LED is red and capacity is under 60 percent, how long do these packs last and what do I order?",
+    "label": "complex",
+    "stage1": "simple",
+    "stage2": "complex"
+   },
+   {
+    "question": "How many minutes will the NX-P3 keep the NX-200 running with 12 cameras attached?",
+    "label": "complex",
+    "stage1": "simple",
+    "stage2": "complex"
+   },
+   {
+    "question": "How do I renew the device certificate from the portal?",
+    "label": "simple",
+    "stage1": "simple",
+    "stage2": "complex"
+   },
+   {
+    "question": "What are the typical power loads of the NX-100 and the NX-C5 camera?",
+    "label": "simple",
+    "stage1": "simple",
+    "stage2": "complex"
+   },
+   {
+    "question": "How long is the hardware warranty on Nimbus Edge products?",
+    "label": "simple",
+    "stage1": "simple",
+    "stage2": "simple"
+   }
+  ]
+ }
+}

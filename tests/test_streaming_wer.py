@@ -143,7 +143,7 @@ def test_summary_without_streaming_or_cache_is_n_a_not_zero():
 # ---- throughput benchmark ----
 def test_retrieval_benchmark_reports_finite_qps_and_ordered_percentiles():
     out = retrieval_benchmark(default_retriever(), [g["question"] for g in load_golden()], threads=(1, 4), repeats=2)
-    assert out["queries"] == 20 and out["qps"][1] > 0 and out["qps"][4] > 0
+    assert out["queries"] == 2 * len(load_golden()) and out["qps"][1] > 0 and out["qps"][4] > 0
     for n in (1, 4):
         lat = out["latency_ms"][n]
         assert 0 < lat["p50"] <= lat["p95"] <= lat["p99"]

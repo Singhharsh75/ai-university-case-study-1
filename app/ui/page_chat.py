@@ -150,7 +150,7 @@ def render() -> None:
             question, retriever=retriever, mode=answer_mode, chain=build_default_chain() if answer_mode == "LLM" else None,
             max_tokens=ss.get("max_tokens", 400), temperature=ss.get("temperature", 0.0),
             force_primary_failure=ss.get("force_outage", False), guard=get_guard(),
-            cache_ctx=None if bypass else current_cache_ctx(pipe), stream=bool(ss.get("stream_llm")))
+            cache_ctx=None if bypass else current_cache_ctx(pipe), stream=bool(ss.get("stream_llm")), use_router=bool(ss.get("use_router")))
     messages.append({"role": "user", "content": sanitize_output(svc.question), "mode": mode})
     if svc.blocked:   # refused before retrieval: show the reason, do not count it as a served query
         messages.append({"role": "assistant", "content": svc.blocked, "citations": [], "mode": mode})
@@ -169,9 +169,10 @@ def render() -> None:
         "question": svc.question, "mode": answer_mode, "abstained": result.abstained, "escalated": answer.escalated,
         "retrieval_ms": svc.retrieval_ms, "total_ms": svc.total_ms, "pipeline": pipe,
         "served_by": served.served_by if served else ("standard" if pipe == "std" else "v1-hybrid"), "pipeline_fallback": bool(served and served.fallback_used),
+        "route": svc.route.route if svc.route else "", "route_reasons": "; ".join(svc.route.reasons) if svc.route else "",
         "model": completion.model if completion else "", "used_fallback": bool(completion and completion.used_fallback),
         "tokens_in": completion.tokens_in if completion else 0, "tokens_out": completion.tokens_out if completion else 0,
-        "cost_usd": (completion.cost_usd if completion else 0.0) + answer.verifier_cost,
+        "cost_usd": (completion.cost_usd if completion else 0.0) + answer.verifier_cost + svc.gate_cost_usd,
         "cache_hit": answer.cache_hit, "cache_kind": answer.cache_kind, "saved_cost_usd": answer.cache_saved_usd,
         "ttft_ms": completion.ttft_ms if completion else None, "tokens_per_s": completion.tokens_per_s if completion else None,
         "best_bm25": result.best_bm25, "best_dense": result.best_dense, "coverage": result.coverage,

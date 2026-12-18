@@ -1,0 +1,367 @@
+[
+ {
+  "question": "What does error E-1077 mean?",
+  "label": "simple",
+  "source": "golden g11 (error_code)"
+ },
+ {
+  "question": "E-2015 on my X1 router",
+  "label": "simple",
+  "source": "golden g13 (error_code)"
+ },
+ {
+  "question": "What does error E-4120 mean?",
+  "label": "simple",
+  "source": "golden g15 (error_code)"
+ },
+ {
+  "question": "P-12 on my P2 printer",
+  "label": "simple",
+  "source": "golden g17 (error_code)"
+ },
+ {
+  "question": "What does error P-31 mean?",
+  "label": "simple",
+  "source": "golden g19 (error_code)"
+ },
+ {
+  "question": "T-100 on my T5 tablet",
+  "label": "simple",
+  "source": "golden g21 (error_code)"
+ },
+ {
+  "question": "What does error T-305 mean?",
+  "label": "simple",
+  "source": "golden g23 (error_code)"
+ },
+ {
+  "question": "T-500 on my T5 tablet",
+  "label": "simple",
+  "source": "golden g25 (error_code)"
+ },
+ {
+  "question": "What does error H-512 mean?",
+  "label": "simple",
+  "source": "golden g27 (error_code)"
+ },
+ {
+  "question": "H-544 on my H9 hub",
+  "label": "simple",
+  "source": "golden g29 (error_code)"
+ },
+ {
+  "question": "What does error S-21 mean?",
+  "label": "simple",
+  "source": "golden g31 (error_code)"
+ },
+ {
+  "question": "W-101 on my W7 watch",
+  "label": "simple",
+  "source": "golden g33 (error_code)"
+ },
+ {
+  "question": "What does error W-330 mean?",
+  "label": "simple",
+  "source": "golden g35 (error_code)"
+ },
+ {
+  "question": "How many LAN ports does the X1 router have?",
+  "label": "simple",
+  "source": "golden g37 (spec)"
+ },
+ {
+  "question": "What wattage charger comes with the T5 tablet?",
+  "label": "simple",
+  "source": "golden g39 (spec)"
+ },
+ {
+  "question": "What is the output power of the S3 soundbar?",
+  "label": "simple",
+  "source": "golden g41 (spec)"
+ },
+ {
+  "question": "How many devices can the H9 hub support at most?",
+  "label": "simple",
+  "source": "golden g43 (spec)"
+ },
+ {
+  "question": "How can visitors use my Wi-Fi without seeing my other devices?",
+  "label": "simple",
+  "source": "golden g45 (howto)"
+ },
+ {
+  "question": "How do I make video calls get bandwidth first on the router?",
+  "label": "simple",
+  "source": "golden g47 (howto)"
+ },
+ {
+  "question": "How do I print on both sides of the paper?",
+  "label": "simple",
+  "source": "golden g49 (howto)"
+ },
+ {
+  "question": "What does an amber toner light mean on the P2?",
+  "label": "simple",
+  "source": "golden g51 (howto)"
+ },
+ {
+  "question": "How do I restore my P2 printer to factory settings?",
+  "label": "simple",
+  "source": "golden g53 (howto)"
+ },
+ {
+  "question": "How do I use two apps side by side on the T5?",
+  "label": "simple",
+  "source": "golden g55 (howto)"
+ },
+ {
+  "question": "When will I get my money back after returning an item?",
+  "label": "simple",
+  "source": "golden g57 (wiki)"
+ },
+ {
+  "question": "How long does standard delivery take?",
+  "label": "simple",
+  "source": "golden g59 (wiki)"
+ },
+ {
+  "question": "What is not covered by the warranty?",
+  "label": "simple",
+  "source": "golden g61 (wiki)"
+ },
+ {
+  "question": "Where do I find the serial number on my tablet?",
+  "label": "simple",
+  "source": "golden g63 (wiki)"
+ },
+ {
+  "question": "How long is the password reset link valid?",
+  "label": "simple",
+  "source": "golden g65 (wiki)"
+ },
+ {
+  "question": "When can I reach phone support?",
+  "label": "simple",
+  "source": "golden g67 (wiki)"
+ },
+ {
+  "question": "How can I get a copy of all the data you hold on me?",
+  "label": "simple",
+  "source": "golden g69 (wiki)"
+ },
+ {
+  "question": "Which Wi-Fi channels should I use on the 2.4 GHz band?",
+  "label": "simple",
+  "source": "golden g71 (wiki)"
+ },
+ {
+  "question": "Can I use my printer abroad on 110V?",
+  "label": "simple",
+  "source": "golden g73 (wiki)"
+ },
+ {
+  "question": "How many pages does one toner cartridge print?",
+  "label": "simple",
+  "source": "golden g75 (wiki)"
+ },
+ {
+  "question": "Is a firmware update that failed recoverable?",
+  "label": "simple",
+  "source": "golden g77 (wiki)"
+ },
+ {
+  "question": "NX-100 shows NXE-4102, what is the fix?",
+  "label": "complex",
+  "source": "kb graph question G1 (1 hop)"
+ },
+ {
+  "question": "NX-200 exhaust fan, reusable elsewhere?",
+  "label": "complex",
+  "source": "kb graph question G2 (1 hop)"
+ },
+ {
+  "question": "NX-C5 live view freezes at 2am every night, is there a permanent fix?",
+  "label": "complex",
+  "source": "kb graph question G3 (2 hop)"
+ },
+ {
+  "question": "NX-200 throws NXE-5230 after I swapped the uplink. What do I need?",
+  "label": "complex",
+  "source": "kb graph question G4 (1 hop)"
+ },
+ {
+  "question": "What was the lockout fix in TKT-3052?",
+  "label": "complex",
+  "source": "kb graph question G5 (1 hop)"
+ },
+ {
+  "question": "NXE-5301 on my NX-200, what now?",
+  "label": "complex",
+  "source": "kb graph question G6 (1 hop)"
+ },
+ {
+  "question": "How do I factory reset the NX-100?",
+  "label": "simple",
+  "source": "kb control C1"
+ },
+ {
+  "question": "What is the maximum PoE power per port on the NX-200?",
+  "label": "simple",
+  "source": "kb control C2"
+ },
+ {
+  "question": "What are the dimensions of the NX-C5 camera?",
+  "label": "simple",
+  "source": "kb control C3"
+ },
+ {
+  "question": "The NX-P3 beeps continuously and shows NXE-8205, what size of module do I need?",
+  "label": "complex",
+  "source": "kb graph question H1 (1 hop)"
+ },
+ {
+  "question": "NX-200 port blocked and blinking amber, NXE-5410. How should I lay out the network so it does not happen again?",
+  "label": "complex",
+  "source": "kb graph question H2 (1 hop)"
+ },
+ {
+  "question": "Portal says my NX-C5 is untrusted, NXE-6110. What do I do?",
+  "label": "complex",
+  "source": "kb graph question H3 (1 hop)"
+ },
+ {
+  "question": "I replaced the blower module in my NX-100 and it still overheats, how do I send it back?",
+  "label": "complex",
+  "source": "kb graph question H4 (2 hop)"
+ },
+ {
+  "question": "NX-200 shuts itself off in a dusty workshop, what room conditions does it need?",
+  "label": "complex",
+  "source": "kb graph question H5 (1 hop)"
+ },
+ {
+  "question": "The NX-P3 battery LED is red and capacity is under 60 percent, how long do these packs last and what do I order?",
+  "label": "complex",
+  "source": "kb graph question H6 (1 hop)"
+ },
+ {
+  "question": "How many minutes will the NX-P3 keep the NX-200 running with 12 cameras attached?",
+  "label": "complex",
+  "source": "kb graph question H7 (1 hop)"
+ },
+ {
+  "question": "How do I renew the device certificate from the portal?",
+  "label": "simple",
+  "source": "kb control H8"
+ },
+ {
+  "question": "What are the typical power loads of the NX-100 and the NX-C5 camera?",
+  "label": "simple",
+  "source": "kb control H9"
+ },
+ {
+  "question": "How long is the hardware warranty on Nimbus Edge products?",
+  "label": "simple",
+  "source": "kb control H10"
+ },
+ {
+  "question": "Why does my X1 router keep dropping Wi-Fi after the firmware update, and what should I change?",
+  "label": "complex",
+  "source": "hand-written multi-document"
+ },
+ {
+  "question": "Compare the reset procedure of X1 firmware 1.x with 2.x and tell me what changed.",
+  "label": "complex",
+  "source": "hand-written multi-document"
+ },
+ {
+  "question": "My P2 printer shows P-12 and P-40 together, which part do I replace and how often?",
+  "label": "complex",
+  "source": "hand-written multi-document"
+ },
+ {
+  "question": "After switching to TC-44 toner the P2 prints faint, is it the cartridge or the drum, and what should I do step by step?",
+  "label": "complex",
+  "source": "hand-written multi-document"
+ },
+ {
+  "question": "What is the difference between the 14 day and 30 day return rules, and what happens to my refund?",
+  "label": "complex",
+  "source": "hand-written multi-document"
+ },
+ {
+  "question": "Why does the T5 battery drain overnight, and how does the battery care advice relate to it?",
+  "label": "complex",
+  "source": "hand-written multi-document"
+ },
+ {
+  "question": "If the H9 hub shows H-501 and H-512 together, in what order should I check things?",
+  "label": "complex",
+  "source": "hand-written multi-document"
+ },
+ {
+  "question": "My X1 router shows E-2001 and E-2015 at the same time, what is the root cause and the fix?",
+  "label": "complex",
+  "source": "hand-written multi-document"
+ },
+ {
+  "question": "How do the warranty rules and the return policy interact if my tablet fails after 20 days?",
+  "label": "complex",
+  "source": "hand-written multi-document"
+ },
+ {
+  "question": "Why does the T5 charge slowly with my old charger and what changed in the newer manual?",
+  "label": "complex",
+  "source": "hand-written multi-document"
+ },
+ {
+  "question": "What do I need to do before recycling my watch, and what do I get afterwards?",
+  "label": "complex",
+  "source": "hand-written multi-document"
+ },
+ {
+  "question": "Which firmware version fixed the heart rate readings while swimming, and do I need to update the phone app as well?",
+  "label": "complex",
+  "source": "hand-written multi-document"
+ },
+ {
+  "question": "hi",
+  "label": "smalltalk",
+  "source": "hand-written"
+ },
+ {
+  "question": "hello there",
+  "label": "smalltalk",
+  "source": "hand-written"
+ },
+ {
+  "question": "thanks!",
+  "label": "smalltalk",
+  "source": "hand-written"
+ },
+ {
+  "question": "thank you so much",
+  "label": "smalltalk",
+  "source": "hand-written"
+ },
+ {
+  "question": "bye",
+  "label": "smalltalk",
+  "source": "hand-written"
+ },
+ {
+  "question": "what can you do",
+  "label": "smalltalk",
+  "source": "hand-written"
+ },
+ {
+  "question": "good morning",
+  "label": "smalltalk",
+  "source": "hand-written"
+ },
+ {
+  "question": "help",
+  "label": "smalltalk",
+  "source": "hand-written"
+ }
+]

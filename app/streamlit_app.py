@@ -1,4 +1,4 @@
-"""Streamlit frontend: sidebar navigation (AI Chat, Document Library, Knowledge Graph, Conversation History, Settings) plus the
+"""Streamlit frontend: sidebar navigation (AI Chat, Document Library, Knowledge Graph, Evaluation, Conversation History, Settings) plus the
 passcode-protected Developer page.
 
 Run from the repo root:  streamlit run app/streamlit_app.py
@@ -25,14 +25,14 @@ from graph_rag.compare import (  # noqa: E402
 from graph_rag.kb_eval import evaluate_questions, summarize as kb_summarize  # noqa: E402
 from hybrid_rag.cache import MODES as CACHE_MODES  # noqa: E402
 from hybrid_rag.data import load_golden  # noqa: E402
-from hybrid_rag.evaluate import baseline_path_for, evaluate, evaluate_generation  # noqa: E402
+from hybrid_rag.evaluate import V2_FLAGS, baseline_path_for, evaluate, evaluate_generation  # noqa: E402
 from hybrid_rag.llm import DEFAULT_FALLBACK_MODEL, DEFAULT_PRIMARY_MODEL, build_default_chain  # noqa: E402
 from hybrid_rag.metrics import summarize  # noqa: E402
 from hybrid_rag.security import MAX_INPUT_CHARS, AttemptLimiter, validate_input, verify_passcode  # noqa: E402
-from ui import page_chat, page_graph, page_history, page_library, page_settings, theme as ui_theme  # noqa: E402
+from ui import page_chat, page_eval, page_graph, page_history, page_library, page_settings, theme as ui_theme  # noqa: E402
 from ui.state import (  # noqa: E402
     DEFAULTS, DEV_PAGE, GDEFAULTS, K, KB_LABELS, KB_NAMES, PAGES, bootstrap, cache_holder as _cache_holder, current_config, current_graph_config, current_kb,
-    dev_passcode as _dev_passcode, doc_store, evaluation_retriever, get_base_retriever, get_global_limiter, get_graph_retriever, is_authed as _is_authed,
+    answerability_default, dev_passcode as _dev_passcode, doc_store, evaluation_retriever, get_base_retriever, get_global_limiter, get_graph_retriever, is_authed as _is_authed,
     router_for_ui, settings_store)
 from workspace.modes import MODE_INFO, MODE_PIPE  # noqa: E402
 
@@ -158,6 +158,12 @@ def render_developer() -> None:
         g1, g2 = st.columns(2)
         with g1:
             st.radio("Answer mode", ["Extractive", "LLM"], key="answer_mode", horizontal=True)
+            st.checkbox("Answerability check: refuse when the retrieved passages lack the answer", answerability_default(), key="answerability_check",
+                        help="A cross-encoder skips the check when it is very sure; otherwise a cheap model answers YES/NO. An unusable verdict keeps the "
+                             "retrieval decision and is shown in the trace. LLM answer mode only. Costs a fraction of a cent per question.")
+            st.checkbox("Model router: cheap model for simple questions, strong model for complex ones", False, key="use_router",
+                        help="Triage by question wording, then upgrade to the strong model if retrieval had to follow a cross-document link. "
+                             "Each route has the other model as its fallback. Only applies in LLM answer mode.")
             st.checkbox("Simulate primary (Sonnet) outage", False, key="force_outage",
                         help="Skips the primary provider so you can show the OpenRouter fallback live.")
         with g2:
@@ -358,7 +364,7 @@ def render_developer() -> None:
             run_llm = b2.button("Run golden set with LLM (about 10 calls, uses credit)", key="run_golden_llm")
             golden = load_golden()
             if run_ret:
-                m, items = evaluate(evaluation_retriever(obs), golden)
+                m, items = evaluate(evaluation_retriever(obs), golden, V2_FLAGS if obs == "v2" else ("known_failure",))
                 st.session_state[K("golden_retrieval", obs)] = (m, [
                     {"id": it.id, "result": ("xfail" if not it.passed else "XPASS") if it.known_failure else
                      ("pass" if it.passed else "FAIL"), "abstained": it.abstained, "rank_of_expected": it.rank_of_expected,
@@ -391,8 +397,8 @@ def render_developer() -> None:
 
             # ---- version comparison --------------------------------------------------------------------------------
             st.subheader("Version comparison: Hybrid RAG (v1) vs GraphRAG (v2)")
-            st.caption("One table for both versions on the same 10 questions and the same settings. A verdict needs a gap of at least one item "
-                       "(0.1) or 10% on speed and cost; otherwise it is a tie. The LLM run fills the faithfulness and cost rows (about 16 calls).")
+            st.caption("One table for both versions on the same golden-set questions and the same settings. A verdict needs a gap of at least three items "
+                       "(0.03) or 10% on speed and cost; otherwise it is a tie. The LLM run fills the faithfulness and cost rows (about one call per golden item, so 100: use the sample size in the Evaluation page to limit spend).")
             k1, k2 = st.columns(2)
             run_cmp = k1.button("Run retrieval comparison (free)", key="run_compare")
             run_cmp_llm = k2.button("Run full comparison with LLM (about 16 calls, uses credit)", key="run_compare_llm")
@@ -458,7 +464,7 @@ def render_sidebar() -> str:
         pages = list(PAGES) + [DEV_PAGE]
         page = st.radio("Navigate", pages, key="nav", label_visibility="collapsed",
                         format_func=lambda p: {"AI Chat": ":material/chat: AI Chat", "Document Library": ":material/folder: Document Library",
-                                               "Knowledge Graph": ":material/hub: Knowledge Graph", "Conversation History": ":material/history: Conversation History",
+                                               "Knowledge Graph": ":material/hub: Knowledge Graph", "Evaluation": ":material/monitoring: Evaluation", "Conversation History": ":material/history: Conversation History",
                                                "Settings": ":material/settings: Settings", DEV_PAGE: ":material/terminal: Developer"}[p])
         st.divider()
         kb_options = ["vault", "uploads"]
@@ -499,6 +505,8 @@ elif _page == "Document Library":
     page_library.render()
 elif _page == "Knowledge Graph":
     page_graph.render()
+elif _page == "Evaluation":
+    page_eval.render()
 elif _page == "Conversation History":
     page_history.render()
 elif _page == "Settings":

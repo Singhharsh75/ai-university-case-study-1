@@ -78,6 +78,14 @@ def trace_panel(t: dict) -> None:
         st.caption(line)
         if t["abstained"]:
             st.warning(f"No answer: {t['reason']}")
+        a = t.get("answerability")
+        if a:
+            if a["stage"] in ("unavailable", "unparseable"):
+                st.warning(f"Answerability check could not decide ({a['stage']}: {a['error']}); the retrieval decision stands.")
+            else:
+                how = "skipped by the cross-encoder fast path" if a["stage"] == "fast" else f"judge said {a['verdict'] or 'YES/NO'} in {a['ms']:.0f} ms, ${a['cost_usd']:.5f}"
+                st.caption(f"Answerability check: {'answerable' if a['answerable'] else 'not answerable'} ({how}"
+                           + (f", relevance {a['ce_score']}" if a.get("ce_score") is not None else "") + ")")
         if t.get("dense_top") or t.get("bm25_top"):
             a, b = st.columns(2)
             if t.get("dense_top"):

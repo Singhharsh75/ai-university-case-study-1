@@ -11,8 +11,8 @@ from ui_helpers import APP, ask, dev_app as _run, go, key_buttons, login as _log
 def test_sidebar_has_the_five_pages_plus_developer():
     at = _run_locked()
     nav = next(r for r in at.radio if r.key == "nav")
-    pages = ["AI Chat", "Document Library", "Knowledge Graph", "Conversation History", "Settings", "Developer"]
-    assert len(nav.options) == 6 and all(p in o for p, o in zip(pages, nav.options))
+    pages = ["AI Chat", "Document Library", "Knowledge Graph", "Evaluation", "Conversation History", "Settings", "Developer"]
+    assert len(nav.options) == 7 and all(p in o for p, o in zip(pages, nav.options))
     assert nav.value == "AI Chat" and not at.tabs
 
 
@@ -44,6 +44,7 @@ def test_developer_slider_changes_retrieval():
 
 # ---- LLM mode (httpx.post is faked: no network, no spend) -------------------------------------
 import httpx  # noqa: E402
+import json  # noqa: E402
 import pytest  # noqa: E402
 
 
@@ -127,7 +128,8 @@ def test_clicking_a_suggestion_asks_it_and_answers_with_citation():
     assert not at.exception, at.exception
     msgs = at.session_state["messages"]
     assert (msgs[0]["role"], msgs[0]["content"]) == ("user", "What does error E-1042 mean?")
-    assert "firmware" in msgs[1]["content"].lower() and msgs[1]["citations"]
+    # Extractive answers quote the top-ranked chunk: the manual entry ("firmware image is corrupt") or a ticket ("fw corrupt").
+    assert "corrupt" in msgs[1]["content"].lower() and msgs[1]["citations"]
 
 
 def test_every_suggestion_is_answerable_not_escalated():
@@ -216,8 +218,10 @@ def test_golden_retrieval_button_reports_recall_precision_and_mrr():
     assert not at.exception, at.exception
     for label in ("Recall@k", "Precision@k", "MRR", "Answer precision", "Answer recall", "False abstain rate"):
         assert any(m.label == label for m in at.metric), label
-    assert _metric(at, "Recall@k").value == "0.88" and _metric(at, "Precision@k").value == "0.25"
-    assert _metric(at, "Answer precision").value == "1.00"
+    from hybrid_rag.evaluate import baseline_path_for
+    base = json.loads(baseline_path_for("v1").read_text())
+    assert _metric(at, "Recall@k").value == f"{base['recall_at_k']:.2f}" and _metric(at, "Precision@k").value == f"{base['precision_at_k']:.2f}"
+    assert _metric(at, "Answer precision").value == f"{base['answer_precision']:.2f}"
 
 
 def test_changing_a_setting_shows_a_delta_against_the_baseline():
@@ -227,7 +231,7 @@ def test_changing_a_setting_shows_a_delta_against_the_baseline():
     next(b for b in at.button if b.key == "run_golden").click().run()
     assert not at.exception, at.exception
     m = at.session_state["golden_retrieval"][0]
-    assert m["recall_at_k"] <= 0.875 and m["precision_at_k"] != 0.25
+    assert m["recall_at_k"] <= 0.92 and m["precision_at_k"] != 0.5222
     assert _metric(at, "Precision@k").delta not in (None, "")
 
 
@@ -237,7 +241,7 @@ def test_golden_llm_button_scores_generation_quality(monkeypatch, llm_env):
     next(b for b in at.button if b.key == "run_golden_llm").click().run()
     assert not at.exception, at.exception
     gm, rows = at.session_state["golden_llm"]
-    assert gm["n_items"] == 10 and gm["cost_usd"] > 0 and len(rows) == 10
+    assert gm["n_items"] == 100 and gm["cost_usd"] > 0 and len(rows) == 100
     assert any(m.label == "Decision accuracy" for m in at.metric)
 
 

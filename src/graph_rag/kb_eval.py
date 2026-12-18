@@ -19,9 +19,15 @@ from hybrid_rag.retriever import HybridRetriever
 from .retriever import build_graph_retriever
 
 
-def build_kb_retrievers():
+def build_kb_retrievers(minilm: bool = False):
+    """minilm=True swaps the offline HashingEmbedder for MiniLM with its separately tuned dense bar (0.5), the same pairing as ab_embedder."""
     docs = load_kb_documents()
-    hybrid = HybridRetriever(docs)
+    if minilm:
+        from hybrid_rag.index import SentenceTransformerEmbedder
+        from hybrid_rag.retriever import RetrieverConfig
+        hybrid = HybridRetriever(docs, embedder=SentenceTransformerEmbedder("sentence-transformers/all-MiniLM-L6-v2"), config=RetrieverConfig(min_dense_score=0.5))
+    else:
+        hybrid = HybridRetriever(docs)
     return hybrid, build_graph_retriever(hybrid=hybrid)
 
 
@@ -57,8 +63,10 @@ def summarize(rows: list[dict]) -> dict:
             "controls": len(c), "controls_both_ok": sum(r["hybrid_ok"] and r["graph_ok"] for r in c)}
 
 
-def to_markdown(rows: list[dict], s: dict) -> str:
-    o = ["# Measured results: Hybrid RAG vs GraphRAG on the Nimbus Edge questions", "",
+def to_markdown(rows: list[dict], s: dict, heldout: bool = False) -> str:
+    o = ["# Measured results: Hybrid RAG vs GraphRAG on the Nimbus Edge " + ("HELD-OUT questions" if heldout else "questions"), "",
+         *(["These questions were written AFTER the graph weights and hop settings were last changed and were not reworded after seeing results. "
+            "They are the honest test of the first question set, which the graph was tuned on.", ""] if heldout else []),
          f"Generated {time.strftime('%Y-%m-%d %H:%M')} by `python -m graph_rag.kb_eval`. Settings are the defaults; GraphRAG weights are untuned.", "",
          f"- Graph questions: hybrid found the source in **{s['hybrid_found']}/{s['graph_questions']}**, GraphRAG in **{s['graph_found']}/{s['graph_questions']}** "
          f"(found by GraphRAG only: {s['graph_only']}).",
@@ -79,16 +87,19 @@ def to_markdown(rows: list[dict], s: dict) -> str:
 
 
 def main(argv: list[str]) -> int:
-    v1, v2 = build_kb_retrievers()
-    rows = evaluate_questions(v1, v2)
+    heldout = "--heldout" in argv
+    minilm = "--minilm" in argv
+    v1, v2 = build_kb_retrievers(minilm)
+    rows = evaluate_questions(v1, v2, load_graph_questions(KB_DIR / "graph_questions_heldout.json") if heldout else None)
     s = summarize(rows)
     for r in rows:
         print(f"{r['id']:3} {r['kind']:8} hybrid={'ok  ' if r['hybrid_ok'] else 'MISS'} graph={'ok  ' if r['graph_ok'] else 'MISS'} -> {r['outcome']:11} {r['question']}")
         if r["kind"] == "graph":
             print(f"      hybrid top: {r['hybrid_top']}\n      graph  top: {[c for c, _ in r['graph_top']]}  hops: {[(h['code'], h['source'], h['target']) for h in r['graph_hops']]}")
     print("\n" + str(s))
-    (KB_DIR / "RESULTS.md").write_text(to_markdown(rows, s))
-    print(f"wrote {KB_DIR / 'RESULTS.md'}")
+    out = KB_DIR / (("RESULTS_HELDOUT" if heldout else "RESULTS") + ("_MINILM" if minilm else "") + ".md")
+    out.write_text(to_markdown(rows, s, heldout))
+    print(f"wrote {out}")
     return 0
 
 

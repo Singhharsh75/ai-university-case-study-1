@@ -4,7 +4,7 @@
     PYTHONPATH=src python3 -m graph_rag.compare --llm    # adds generation rows, about 16 LLM calls (a few cents)
 
 A row only gets a verdict of better/worse when the gap is at least one golden item (0.1) or, for latency and
-throughput, 10%. Otherwise it is a tie. Ten items cannot support finer claims.
+throughput, 10%. Otherwise it is a tie.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from hybrid_rag.bench import retrieval_benchmark
 from hybrid_rag.data import load_golden
-from hybrid_rag.evaluate import evaluate, evaluate_generation
+from hybrid_rag.evaluate import V2_FLAGS, evaluate, evaluate_generation
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -27,7 +27,7 @@ SPEC = [
     ("Retrieval relevancy", "precision_at_k", "Precision@k (context relevancy)", "share of returned chunks that come from a right source", "labelled", False, "rate"),
     ("Retrieval relevancy", "mrr", "MRR", "1 / rank of the first right source, averaged", "labelled", False, "rate"),
     ("Retrieval relevancy", "ndcg_at_k", "nDCG@k", "how early the right chunks are ranked among those returned", "labelled", False, "rate"),
-    ("Retrieval relevancy", "items_passed", "Golden items passed", "items where decision and source are both right (of 10)", "labelled", False, "count"),
+    ("Retrieval relevancy", "items_passed", "Golden items passed", "items where decision and source are both right (of the golden set)", "labelled", False, "count"),
     ("Decision quality", "answer_precision", "Answer precision", "of what was answered, the share that should have been", "labelled", False, "rate"),
     ("Decision quality", "answer_recall", "Answer recall", "of what should be answered, the share that was", "labelled", False, "rate"),
     ("Decision quality", "false_abstain_rate", "False-abstain rate", "answerable questions refused", "labelled", True, "rate"),
@@ -50,15 +50,15 @@ SPEC = [
     ("Cost and latency (LLM run)", "ttft_p95", "First-token latency P95", "95th percentile", "measured", True, "ms"),
     ("Cost and latency (LLM run)", "tokens_per_s_avg", "Generation speed (tokens/s)", "output tokens per second after the first token", "measured", False, "qps"),
     ("Cost and latency (LLM run)", "latency_p95_ms", "End-to-end latency P95", "question to validated answer", "measured", True, "ms"),
-    ("Cost and latency (LLM run)", "tokens_in", "Tokens in (total)", "prompt tokens for the 10 questions", "measured", True, "num"),
-    ("Cost and latency (LLM run)", "tokens_out", "Tokens out (total)", "completion tokens for the 10 questions", "measured", True, "num"),
+    ("Cost and latency (LLM run)", "tokens_in", "Tokens in (total)", "prompt tokens for the golden-set questions", "measured", True, "num"),
+    ("Cost and latency (LLM run)", "tokens_out", "Tokens out (total)", "completion tokens for the golden-set questions", "measured", True, "num"),
     ("Cost and latency (LLM run)", "cost_usd", "Estimated cost (total)", "list-price estimate, not the invoice", "measured", True, "usd"),
 ]
 
 
 def measure_retrieval(retriever, golden: list[dict] | None = None, repeats: int = 5) -> dict:
     golden = golden or load_golden()
-    metrics, items = evaluate(retriever, golden)
+    metrics, items = evaluate(retriever, golden, V2_FLAGS if "Graph" in type(retriever).__name__ else ("known_failure",))
     bench = retrieval_benchmark(retriever, [g["question"] for g in golden], threads=(1, 4), repeats=repeats)
     lat = bench["latency_ms"][1]
     return {"metrics": {**metrics, "items_passed": sum(1 for i in items if i.passed),
@@ -75,7 +75,7 @@ def verdict(a, b, lower_better: bool, kind: str) -> str:
     if a is None or b is None:
         return "n/a"
     delta = b - a
-    tie = (abs(delta) / max(abs(a), 1e-9) < 0.10) if kind in ("ms", "qps", "num", "usd") else (abs(delta) < 0.0999)
+    tie = (abs(delta) / max(abs(a), 1e-9) < 0.10) if kind in ("ms", "qps", "num", "usd") else (abs(delta) < 0.0299)
     if kind in ("count",):
         tie = abs(delta) < 1
     if tie:
@@ -118,8 +118,8 @@ def fmt(v, kind: str) -> str:
 def to_markdown(rows: list[dict], pq: list[dict], meta: dict) -> str:
     out = ["# Hybrid RAG (v1) vs GraphRAG (v2)", "",
            f"Generated {meta['when']} on the {meta['n_items']}-item golden set. Embedder: **{meta['embedder']}**. v2 graph weights: {meta['graph']} (untuned).", "",
-           "**Read this first.** Ten items cannot support fine claims: one item moves a rate by 0.1, so a verdict is only `better` or `worse` when the gap is at "
-           "least one item (0.1) or, for speed and cost, 10%. Otherwise it is a `tie`. `labelled` rows need ground truth; `proxy` rows are lexical heuristics "
+           "**Read this first.** One golden item moves a rate by 0.01 and a 100-item set is still a small sample, so a verdict is only `better` or `worse` when the gap is at "
+           "least three items (0.03) or, for speed and cost, 10%. Otherwise it is a `tie`. `labelled` rows need ground truth; `proxy` rows are lexical heuristics "
            "(\"faithful\" means consistent with the retrieved sources, not true); `measured` rows are timings or token counts. Golden item g04 is a known "
            "failure for both versions.", ""]
     for section in dict.fromkeys(r["section"] for r in rows):

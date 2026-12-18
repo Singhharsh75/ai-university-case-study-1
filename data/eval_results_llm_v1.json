@@ -1,0 +1,27 @@
+{
+ "generated": "2026-12-18 09:31:31",
+ "pipeline": "v1",
+ "n_items": 100,
+ "metrics": {
+  "n_items": 100,
+  "decision_accuracy": 0.84,
+  "groundedness_avg": 0.8371,
+  "citation_accuracy_avg": 0.8468,
+  "faithful_rate": 0.6716,
+  "hallucination_rate": 0.3284,
+  "fallback_rate": 0.0,
+  "latency_p95_ms": 1694.6,
+  "cost_usd": 0.17632,
+  "tokens_in": 58094,
+  "tokens_out": 6013,
+  "wer_avg": 2.3168,
+  "ttft_p50": null,
+  "ttft_p95": null,
+  "tokens_per_s_avg": null
+ },
+ "models": [
+  "anthropic/claude-sonnet-5.5",
+  "anthropic/claude-haiku-5.5"
+ ],
+ "note": "Sample of the golden set; proxies, not truth. 'Faithful' means consistent with the retrieved sources."
+}
