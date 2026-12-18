@@ -1,0 +1,14 @@
+{
+  "n_items": 10,
+  "recall_at_k": 0.875,
+  "precision_at_k": 0.2812,
+  "mrr": 0.7917,
+  "ndcg_at_k": 0.8025,
+  "abstain_acc": 1.0,
+  "stale_leaks": 0,
+  "answer_precision": 1.0,
+  "answer_recall": 1.0,
+  "false_abstain_rate": 0.0,
+  "false_answer_rate": 0.0,
+  "_note": "GraphRAG v2 baseline, written 2026-12-12 on the 10-item golden set with UNTUNED graph weights (w_code=0.25, w_prod=0.15, max_injected=1) and rule-based enrichment. One golden item equals 0.1, so differences from v1 are anecdotal. g04 stays a known failure. Precision is doc-level and benefits from product-boost reordering; do not read it as proof the graph is better."
+}

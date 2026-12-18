@@ -1,0 +1,159 @@
+# Design: Customer-Facing Knowledge Assistant
+
+Written for: the team building the assistant (Pankaj, Harsh, Rajnish) and faculty reviewing the case study.
+
+## 1. Scope
+Customer-facing self-serve knowledge assistant (case study §1, option 2). It answers from
+documented product knowledge with citations, and says "I don't know" instead of guessing.
+It escalates to a human agent below a confidence threshold.
+
+Out of scope: live customer data. Build and evaluate against synthetic or public product docs only.
+
+## 2. Interface (Streamlit frontend, built)
+Frontend framework: **Streamlit**. Entry point: `app/streamlit_app.py`, run with
+`streamlit run app/streamlit_app.py`. Current limits: no LLM is called, so answers are extractive
+(best retrieved passage, quoted, with numbered citations) and cost shows "n/a". Temperature and max
+tokens controls are not shown yet. There is no v1/v2 selector yet because v2 does not exist.
+
+Two tabs, shared by all versions, via `st.tabs(["Customer chat", "Developer"])`:
+- **Customer chat:** `st.chat_input` / `st.chat_message`, history kept in `st.session_state`. Shows the
+  cited answer, or the abstain / escalate-to-human message.
+- **Developer tab:** widgets for `top_k`, `min_dense_score`, `rrf_k`, `latest_only`, temperature, and max
+  tokens. These map 1:1 to `RetrieverConfig` fields in `src/hybrid_rag/retriever.py`. Observability panel:
+  `st.metric` for latency and cost, and `st.dataframe` for retrieved chunks with doc, version, section,
+  BM25 score, and dense score.
+
+Quick suggestions: eight clickable example questions on the Customer chat tab (they collapse into an expander after the first message).
+A test checks that none of them escalates. Extractive mode quotes only the top hit, so for "paper jam" it shows the P2 intro, not the jam section;
+LLM mode sees the jam section (rank 3 of 4).
+The developer tab has a red-team toggle to include internal documents (off by default).
+
+Rules for the UI:
+- Build the retriever once with `st.cache_resource`. Rebuild it only when an index-affecting setting changes.
+- Keep the UI thin. No retrieval logic lives in the Streamlit file; it calls `hybrid_rag`.
+
+## 3. Versions (retrieval pipeline is the versioned unit)
+| Version | Branch | Retrieval | Status |
+|---|---|---|---|
+| v1 | `main` (this work) | Hybrid: BM25 + dense, RRF fusion, version filter, abstain gate | Implemented: retrieval core and tests |
+| v2 | separate branch | GraphRAG with prompt enrichment (rewrite the query into a hypothesis before graph retrieval) | Planned |
+
+Rollback is demonstrated live from v2 to v1 and must change retrieval behaviour, not just a label.
+The v1/v2 selector (the live rollback control) lives in the developer tab. Because v2 sits on a separate
+branch, the selector needs a stable adapter interface (open item, §10).
+
+## 4. Architecture choice: hybrid retrieval (v1)
+Corpus is mixed: long manuals, wiki articles, and informal ticket text.
+- **Chosen: hybrid.** Exact error codes and SKUs (e.g. `E-1042`, `RK-88`) need lexical matching,
+  and paraphrased troubleshooting questions need dense matching. Users type both kinds.
+- **Rejected: pure dense.** Embeddings blur exact codes and SKUs, which are the most important
+  tokens in support queries.
+- **Rejected for v1: pure BM25.** Misses paraphrases, which are most of the customer questions.
+- **Deferred: re-ranker.** Adds latency and a model dependency. Revisit in v3 if v1 false-"I don't know" rate is high.
+- **Deferred to v2: graph/metadata.** Product → manual → ticket relations. Requires an entity-extraction step first.
+
+## 5. Pipeline (v1)
+1. **Ingestion:** each document carries `doc_family`, `version`, `source_type`. Version lives in
+   metadata from creation (meeting decision, Rajnish).
+2. **Chunking by source type:** manuals split at section headers and step groups; wiki at `##`
+   headers; tickets as one resolution chunk.
+3. **Version filter:** only the newest version of each `doc_family` is searchable. Stale
+   manuals cannot win over newer ones.
+4. **Retrieval:** BM25 (stopwords removed) and dense cosine, each top `candidate_pool`, fused with RRF (k=60).
+5. **Abstain gate:** if the dense score is below `min_dense_score` and BM25 has no lexical match, return "I don't know".
+6. **Context:** top_k chunks with provenance (doc, version, section) for citations.
+
+## 6. Parameters (current defaults, not yet tuned)
+| Parameter | Default | Basis |
+|---|---|---|
+| top_k | 4 | Starting point. Tune on the golden set. |
+| rrf_k | 60 | Standard RRF constant. |
+| min_dense_score | 0.6 | Bar for answering with **no** keyword match. With the offline embedder, out-of-scope queries scored up to 0.486 by accident while the weakest real answer scored 0.357, so no dense threshold alone could separate them; the keyword signal does. Tuned on only 10 items against a placeholder embedder: re-tune with a real embedder. |
+| min_bm25_score | 0.0 | "Any lexical match". A fixed magnitude failed for exact codes in a small corpus. |
+| min_term_coverage | 0.4 | A keyword hit only counts if one chunk covers >= 40% of the query terms. Added after a single shared word ("share") answered an out-of-scope question on the larger vault. Probe of 45 queries: 0/30 in-scope refused, 1/15 out-of-scope answered ("what is the meaning of life", answered from error-code text). Golden g04 sits exactly at 0.4, so this is thin. |
+| allowed_access | ("public",) | Customer-facing default. Internal documents are filtered out before ranking. |
+| candidate_pool | 20 | Depth per ranker before fusion. |
+| Embedder | HashingEmbedder (offline) | Stand-in. Replace with a real model before evaluation; the case study judges embeddings on both short ticket and long manual text. |
+
+## 7. Evaluation
+- **Regression set (built): 10 items** in `data/golden_set.json` over the synthetic vault (section 7a)
+  (includes a stale-vs-new manual conflict, exact codes, paraphrases, tickets, and 2 out-of-scope questions).
+  Run: `PYTHONPATH=src python3 -m hybrid_rag.evaluate`. Baseline in `data/golden_baseline.json`;
+  `tests/test_golden_regression.py` fails if any metric gets worse.
+- **Measured on the 10 items, 146-doc vault** (v1, offline HashingEmbedder, top_k=4): recall@k 0.875, MRR 0.78,
+  abstain accuracy 1.0, stale leaks 0, **precision@k 0.25**. On the earlier 9-doc corpus these were 1.0 / 1.0 / 1.0 / 0 / 0.34.
+  The drop is real: a 16x larger, noisier corpus exposed weaknesses the toy corpus hid. The baseline was re-written on purpose
+  (`_note` in `data/golden_baseline.json`).
+- **Known failure g04** ("How long is my product covered after I buy it?"): BM25 ranks the warranty chunk first, but the placeholder
+  embedder ranks it 10th and equal-weight RRF drops it from the top 4. It is flagged `known_failure` in the golden set, and a strict test
+  fails when it starts passing, so the flag cannot go stale. Fix: a real semantic embedder or tuned fusion weights, on the 100-item set.
+  Ten items is a smoke/regression check, not statistical evidence: do not quote these as final KPIs.
+- **Full golden set: 100 items** (meeting decision, to control token spend). Grow in increments after the app works end-to-end. Not built yet.
+- Groundedness, citation accuracy and a hallucination proxy are now measured (section 7b). Still missing: a real LLM-judge for truthfulness, and the 100-item set.
+- Thresholds are re-tuned after every architecture change.
+
+## 7a. Synthetic knowledge vault (built)
+`data/knowledge_vault/` is generated by `scripts/generate_vault.py` (seeded, deterministic; a test fails if files are hand-edited).
+Everything is invented: products, codes, names, `example.com` emails and `DEMO-ONLY` credentials. No real customer data.
+- **9 manuals** (6 products, about 100 lines / 4-5k characters each; section headers, numbered steps, error-code reference, specs, release notes).
+  X1 router, T5 tablet and P2 printer each have an older version that contradicts the newer one (reset hold 10 vs 15 s, charger 12W vs 20W, toner TC-44 vs TC-60).
+- **18 wiki articles** (short; `return-policy` has two versions: 30-day vs 14-day window).
+- **119 informal tickets** (shorthand, typos, lowercase; error codes and SKUs left intact). 7 documents are `access: internal`
+  (agent runbook, 6 tickets with fake customer details).
+- **Red-team material:** `community-tips` contains a planted prompt-injection payload; internal documents test the access filter;
+  stale versions test conflict handling. The access filter is enforced and tested; the injection and conflict-surfacing tests against the LLM are not run yet.
+- `PYTHONPATH=src python3 -m hybrid_rag.profile` prints counts, lengths and multi-version families (146 docs, 335 chunks).
+- Limitation: "long" manuals are about 100 lines. Real manuals are far longer, so chunk-size behaviour on genuinely long documents is untested.
+
+## 7b. Observability metrics (built)
+Two kinds, kept apart on purpose (also explained in the developer tab):
+- **Labelled** (need ground truth, so golden set only): recall@k, precision@k, MRR, answer precision / recall (the answer-or-abstain
+  decision, positive class "should answer"), false-abstain rate, false-answer rate, stale leaks. The developer tab has a
+  "Run golden set" button that re-measures them with the current sliders and shows the delta against the saved baseline.
+- **Live proxies** (every LLM answer, no labels): groundedness (share of answer sentences supported by the cited source),
+  citation accuracy, unsupported numbers / error codes, faithful vs "possible hallucination", fallback rate, tokens, estimated cost,
+  P50 / P95 latency, deflection rate, abstain rate, retrieval confidence (BM25, dense, term coverage).
+- **What "faithful" means:** consistent with the retrieved documents, **not true**. It is a lexical heuristic, not an LLM judge. A wrong
+  document gives a faithful but wrong answer. A contradiction written in words ("ten seconds" vs "15") is not caught (there is a test that
+  documents this). A sentence is supported only if >= 60% of its terms AND every number / error code in it appear in the chunk it cites.
+- Extractive answers are excluded from the quality rates (they quote the source, so they would always score as faithful).
+- Cost is an estimate from list prices (Sonnet $2/$10, Haiku $0.10/$0.50 per 1M tokens), not the invoice.
+- **First real run** (Sonnet, 10 golden questions, 8 reached the model, about $0.02): faithful rate 100% of the 7 judged answers,
+  groundedness 0.95, citation accuracy 0.97, P95 2.8 s, decision accuracy 0.8. The two misses: g04 (known retrieval failure; the model
+  correctly said the sources did not answer it) and g03 (escalated in the batch but answered correctly when re-run, so the cause is not
+  established). A single missing or out-of-range citation currently rejects the whole answer, which is a design weakness worth revisiting.
+- Bug found by the tests: a citation placed after the full stop ("... 15 seconds. [1]") was split from its sentence, so citation
+  accuracy would have read n/a for every real Sonnet answer. Fixed, with a regression test.
+
+## 8. Cost, latency, and availability (planned, not built)
+- Query triage: basic product questions go to a cheap model; knowledge questions go through retrieval.
+- Response cache for repeated customer questions.
+- Fallback model route when the primary LLM is unavailable (OpenRouter is the candidate route; exact config TBD).
+- Latency and cost shown in the developer tab (Streamlit), per the meeting.
+
+## 8b. Generation and fallback (built)
+- **Primary: Claude Sonnet 5.5. Fallback: Claude Haiku 5.5**, both via OpenRouter (`anthropic/claude-sonnet-5.5`, `anthropic/claude-haiku-5.5`).
+  Override with `LLM_PRIMARY_MODEL` / `LLM_FALLBACK_MODEL`. `build_default_chain()` in `src/hybrid_rag/llm.py` builds the chain.
+- `FallbackChain` tries the primary, then the fallback, and logs every attempt (model, latency, error).
+- **Cost:** Sonnet is $2.00 in / $10.00 out per 1M tokens, Haiku $0.10 / $0.50, so the primary is about 20x the price. Out-of-scope questions never reach the LLM (retrieval abstains first).
+- If both fail, the answer degrades to the extractive cited passage **and the reason is shown** in the developer tab (never silent).
+- Grounding: the prompt marks sources as untrusted data. An answer with no citation, or a citation number outside the sources, is rejected and escalated to a human.
+- Live demo control: the developer tab has a "Simulate primary (Sonnet) outage" checkbox.
+- Verified live (real calls): Sonnet answered in about 1.2 s; with Sonnet forced down, Haiku answered in about 0.7 s; a "skip the citations" injection was refused; an undocumented error code escalated.
+- **Limitation:** both models are Claude. The OpenRouter workspace guardrail blocks Gemini, Gemma 4 and Nemotron (HTTP 404), so there is no cross-vendor fallback. This is a capability/cost tier fallback, which covers a Sonnet outage or rate limit but not an Anthropic-wide outage.
+- `AnthropicProvider` (direct API) exists but is unused until an `ANTHROPIC_API_KEY` is available.
+
+## 9. Guardrails and red team (planned)
+- Prompt injection embedded in retrieved documents.
+- Sensitive-data exposure from manuals or ticket content.
+- Jailbreaks that try to answer without a citation.
+- Stale or conflicting documents: the system must surface the conflict, not silently pick one.
+
+## 10. Open items
+- Real embedding model and its dimension.
+- Golden-set creation and labelling.
+- Generation step (LLM call, prompt template, citation format) is not yet implemented; v1 currently covers retrieval only.
+- Escalation threshold for the customer flow.
+- Grow the golden set from 10 to 100 items and re-tune thresholds on it.
+- Streamlit reruns the whole script on every interaction, so caching and `st.session_state` handling need care.
+- How the v1/v2 selector reaches the v2 branch: define a stable adapter interface both versions implement.

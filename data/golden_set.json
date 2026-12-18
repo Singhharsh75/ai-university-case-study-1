@@ -1,0 +1,103 @@
+[
+ {
+  "id": "g01",
+  "question": "What does error E-1042 mean?",
+  "expected_doc_ids": [
+   "x1-router-manual@2.0"
+  ],
+  "forbidden_doc_ids": [
+   "x1-router-manual@1.0"
+  ],
+  "should_abstain": false,
+  "note": "exact error code; also a stale-version check"
+ },
+ {
+  "id": "g02",
+  "question": "How long do I hold the reset button on the X1 router?",
+  "expected_doc_ids": [
+   "x1-router-manual@2.0"
+  ],
+  "forbidden_doc_ids": [
+   "x1-router-manual@1.0"
+  ],
+  "should_abstain": false,
+  "note": "conflicting manuals: v1 says 10 seconds, v2 says 15; must use v2"
+ },
+ {
+  "id": "g03",
+  "question": "RK-88 roller replacement",
+  "expected_doc_ids": [
+   "ticket-881@1.0"
+  ],
+  "forbidden_doc_ids": [],
+  "should_abstain": false,
+  "note": "exact part number found in a ticket"
+ },
+ {
+  "id": "g04",
+  "question": "How long is my product covered after I buy it?",
+  "expected_doc_ids": [
+   "warranty-policy@1.0"
+  ],
+  "forbidden_doc_ids": [],
+  "should_abstain": false,
+  "note": "paraphrase of warranty period",
+  "known_failure": "335-chunk vault: BM25 ranks warranty-policy#0 first but the placeholder hashing embedder ranks it 10th and equal-weight RRF drops it from top-4. Needs a real embedder or tuned fusion weights."
+ },
+ {
+  "id": "g05",
+  "question": "My Wi-Fi keeps dropping on the router",
+  "expected_doc_ids": [
+   "ticket-902@1.0"
+  ],
+  "forbidden_doc_ids": [],
+  "should_abstain": false,
+  "note": "troubleshooting paraphrase answered by a ticket"
+ },
+ {
+  "id": "g06",
+  "question": "How do I update the firmware?",
+  "expected_doc_ids": [
+   "firmware-update-guide@1.0"
+  ],
+  "forbidden_doc_ids": [],
+  "should_abstain": false,
+  "note": "wiki procedure"
+ },
+ {
+  "id": "g07",
+  "question": "I forgot my portal password",
+  "expected_doc_ids": [
+   "portal-account-help@1.0"
+  ],
+  "forbidden_doc_ids": [],
+  "should_abstain": false,
+  "note": "wiki section lookup"
+ },
+ {
+  "id": "g08",
+  "question": "T5 tablet battery drains overnight",
+  "expected_doc_ids": [
+   "ticket-915@1.0"
+  ],
+  "forbidden_doc_ids": [],
+  "should_abstain": false,
+  "note": "ticket resolution"
+ },
+ {
+  "id": "g09",
+  "question": "recipe for sourdough bread with olives",
+  "expected_doc_ids": [],
+  "forbidden_doc_ids": [],
+  "should_abstain": true,
+  "note": "out of scope: must abstain"
+ },
+ {
+  "id": "g10",
+  "question": "What is the share price of the company today?",
+  "expected_doc_ids": [],
+  "forbidden_doc_ids": [],
+  "should_abstain": true,
+  "note": "out of scope: must abstain"
+ }
+]
