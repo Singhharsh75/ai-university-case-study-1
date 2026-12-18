@@ -23,7 +23,8 @@ from graph_rag import GraphConfig, PipelineRouter, RoutedRetriever, build_graph_
 from graph_rag.compare import (  # noqa: E402
     build_rows, make_meta, measure_generation, measure_retrieval, per_question, to_csv, to_markdown)
 from hybrid_rag import RetrieverConfig  # noqa: E402
-from hybrid_rag.data import load_documents, load_golden  # noqa: E402
+from graph_rag.kb_eval import evaluate_questions, summarize as kb_summarize  # noqa: E402
+from hybrid_rag.data import load_documents, load_golden, load_graph_questions, load_kb_documents  # noqa: E402
 from hybrid_rag.evaluate import baseline_path_for, evaluate, evaluate_generation  # noqa: E402
 from hybrid_rag.llm import build_default_chain  # noqa: E402
 from hybrid_rag.metrics import summarize  # noqa: E402
@@ -36,6 +37,7 @@ DEFAULTS = RetrieverConfig()
 GDEFAULTS = GraphConfig()
 PIPES = ("v1", "v2")
 PIPE_LABEL = {"v1": "Hybrid RAG (v1)", "v2": "GraphRAG (v2)"}
+KB_LABELS = {"vault": "Support vault (default)", "graph_kb": "Nimbus Edge graph demo knowledge base (docs/knowledge_base)"}
 
 # Quick-start questions shown as buttons. Each must be answerable from the vault
 # (tests/test_app.py checks that none of them escalates).
@@ -65,6 +67,11 @@ def _dev_passcode() -> str:
 
 def _is_authed() -> bool:
     return bool(_dev_passcode()) and bool(st.session_state.get("dev_authed", False))
+
+
+def current_kb() -> str:
+    """Only an authenticated developer session may switch knowledge base; everyone else always gets the support vault."""
+    return "graph_kb" if _is_authed() and st.session_state.get("kb_choice") == KB_LABELS["graph_kb"] else "vault"
 
 
 @st.cache_resource
@@ -112,15 +119,21 @@ def _render_login() -> bool:
 # Retrievers and configuration
 # --------------------------------------------------------------------------------------------------------------
 @st.cache_resource
-def get_base_retriever() -> HybridRetriever:
-    """Build the indexes once per server process. Query-time settings are applied via with_config()."""
-    return HybridRetriever(load_documents())
+def get_base_retriever(kb: str = "vault") -> HybridRetriever:
+    """Build the indexes once per server process and knowledge base. Query-time settings are applied via with_config()."""
+    return HybridRetriever(load_kb_documents() if kb == "graph_kb" else load_documents())
 
 
 @st.cache_resource
-def get_graph_retriever():
+def get_graph_retriever(kb: str = "vault"):
     """The knowledge graph is static over all chunks; filters are applied at query time."""
-    return build_graph_retriever(hybrid=get_base_retriever())
+    return build_graph_retriever(hybrid=get_base_retriever(kb))
+
+
+def suggestions_for(kb: str) -> list[str]:
+    if kb == "graph_kb":
+        return [q["question"] for q in load_graph_questions() if q["kind"] in ("graph", "control")][:8]
+    return SUGGESTIONS
 
 
 def current_config() -> RetrieverConfig:
@@ -141,23 +154,24 @@ def current_graph_config() -> GraphConfig:
     ss = st.session_state
     return GraphConfig(w_code=ss.get("w_code", GDEFAULTS.w_code), w_prod=ss.get("w_prod", GDEFAULTS.w_prod),
                        max_injected=ss.get("max_injected", GDEFAULTS.max_injected),
+                       w_ref=ss.get("w_ref", GDEFAULTS.w_ref), max_ref_injected=ss.get("max_ref_injected", GDEFAULTS.max_ref_injected),
                        enrich_mode="llm" if str(ss.get("enrich_mode", "")).startswith("LLM") else "rule")
 
 
 def router_for_ui() -> PipelineRouter:
-    return PipelineRouter(get_base_retriever(), get_graph_retriever()).with_config(current_config(), current_graph_config())
+    return PipelineRouter(get_base_retriever(current_kb()), get_graph_retriever(current_kb())).with_config(current_config(), current_graph_config())
 
 
 def retriever_for(pipe: str):
     if pipe == "v1":
-        return get_base_retriever().with_config(current_config())
+        return get_base_retriever(current_kb()).with_config(current_config())
     return RoutedRetriever(router_for_ui(), "v2-graph", rolled_back=bool(st.session_state.get("rollback_v1")),
                            simulate_failure=bool(st.session_state.get("sim_graph_fail")))
 
 
 def evaluation_retriever(pipe: str):
     cfg = current_config()
-    return get_base_retriever().with_config(cfg) if pipe == "v1" else get_graph_retriever().with_config(cfg, current_graph_config())
+    return get_base_retriever(current_kb()).with_config(cfg) if pipe == "v1" else get_graph_retriever(current_kb()).with_config(cfg, current_graph_config())
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -223,6 +237,10 @@ with dev_tab:
         if st.button("Lock Developer tab", key="dev_logout"):
             st.session_state["dev_authed"] = False
             st.rerun()
+        st.subheader("Knowledge base")
+        st.radio("Active knowledge base", [KB_LABELS["vault"], KB_LABELS["graph_kb"]], key="kb_choice",
+                 help="The graph demo knowledge base is a second, deliberately interlinked corpus. Switching it affects both chat tabs.")
+        kb = current_kb()
         st.subheader("Retrieval settings (shared by both pipelines)")
         c1, c2 = st.columns(2)
         with c1:
@@ -241,6 +259,8 @@ with dev_tab:
             st.slider("w_code (boost: chunk mentions a code in the question)", 0.0, 0.5, GDEFAULTS.w_code, 0.05, key="w_code")
             st.slider("w_prod (boost: chunk belongs to the product named)", 0.0, 0.5, GDEFAULTS.w_prod, 0.05, key="w_prod")
             st.slider("max_injected (graph-only chunks allowed into the top k)", 0, 2, GDEFAULTS.max_injected, key="max_injected")
+            st.slider("max_ref_injected (chunks pulled in by following KB / ticket / part references)", 0, 3, GDEFAULTS.max_ref_injected, key="max_ref_injected")
+            st.slider("w_ref (score for a chunk reached by a hop)", 0.0, 1.0, GDEFAULTS.w_ref, 0.05, key="w_ref")
         with s2:
             st.radio("Prompt enrichment", ["Rule-based (free)", "LLM hypothesis (Haiku, uses credit)"], key="enrich_mode")
             st.checkbox("Roll back the GraphRAG tab to v1 (live rollback)", False, key="rollback_v1",
@@ -336,6 +356,8 @@ with dev_tab:
             if enr:
                 st.caption(f"Enrichment ({enr['mode']}): added {enr['added'] or 'nothing'} · linked products {last.meta['linked_products']} · "
                            f"linked codes {last.meta['linked_codes']} · graph-injected {last.meta['injected'] or 'none'}")
+            if last.meta.get("hops"):
+                st.caption("Hops followed: " + " | ".join(f"hop{h['hop']} {h['code']}: {h['source']} -> {h['target']}" for h in last.meta["hops"]))
         if log:
             with st.expander(f"Query log ({len(log)})"):
                 st.dataframe([{k: r[k] for k in ("question", "mode", "escalated", "abstained", "faithful", "groundedness",
@@ -366,83 +388,112 @@ with dev_tab:
 
         # ---- graph ---------------------------------------------------------------------------------------------
         st.subheader("Knowledge graph")
-        st.json(get_graph_retriever().graph.stats(), expanded=False)
+        st.json(get_graph_retriever(current_kb()).graph.stats(), expanded=False)
         v2_last = st.session_state[K("last_result", "v2")]
         if v2_last is not None and v2_last.meta.get("dot"):
             st.caption("Sub-graph behind the last GraphRAG answer: grey = question, blue = product, amber = code, green = retrieved chunk, red = pulled in by the graph.")
             st.graphviz_chart(v2_last.meta["dot"])
 
-        # ---- golden set ----------------------------------------------------------------------------------------
-        st.subheader(f"Golden-set evaluation, {PIPE_LABEL[obs]} (labelled metrics)")
-        st.caption("Recall, precision and MRR need ground truth, so they are measured on the 10-item golden set using the "
-                   "retrieval settings above. Change a slider and re-run to see its effect. Deltas are against the saved baseline of the selected pipeline.")
-        b1, b2 = st.columns(2)
-        run_ret = b1.button("Run golden set (retrieval only, free)", key="run_golden")
-        run_llm = b2.button("Run golden set with LLM (about 10 calls, uses credit)", key="run_golden_llm")
-        golden = load_golden()
-        if run_ret:
-            m, items = evaluate(evaluation_retriever(obs), golden)
-            st.session_state[K("golden_retrieval", obs)] = (m, [
-                {"id": it.id, "result": ("xfail" if not it.passed else "XPASS") if it.known_failure else
-                 ("pass" if it.passed else "FAIL"), "abstained": it.abstained, "rank_of_expected": it.rank_of_expected,
-                 "top_docs": ", ".join(it.returned_doc_ids[:2]), "question": it.question} for it in items])
-        if run_llm:
-            with st.spinner("Calling the LLM for each golden question..."):
-                st.session_state[K("golden_llm", obs)] = evaluate_generation(
-                    evaluation_retriever(obs), golden, build_default_chain(), max_tokens=st.session_state.get("max_tokens", 400))
-        if K("golden_retrieval", obs) in st.session_state:
-            m, rows = st.session_state[K("golden_retrieval", obs)]
-            bp = baseline_path_for("v1" if obs == "v1" else "v2")
-            _golden_grid(m, json.loads(bp.read_text()) if bp.exists() else None)
-            st.dataframe(rows, use_container_width=True)
-        if K("golden_llm", obs) in st.session_state:
-            gm, grows = st.session_state[K("golden_llm", obs)]
-            st.markdown("**Generation quality on the golden set (LLM answers)**")
-            _metric_row([
-                ("Decision accuracy", gm["decision_accuracy"], "pct", "Answered or escalated as the golden set expects."),
-                ("Groundedness", gm["groundedness_avg"], "pct", ""),
-                ("Citation accuracy", gm["citation_accuracy_avg"], "pct", ""),
-                ("Faithful rate", gm["faithful_rate"], "pct", ""),
-                ("Hallucination rate", gm["hallucination_rate"], "pct", "Proxy, not a verdict."),
-            ])
-            _metric_row([
-                ("Fallback rate", gm["fallback_rate"], "pct", ""),
-                ("Latency P95", gm["latency_p95_ms"], "ms", ""),
-                ("Cost (est.)", gm["cost_usd"], "usd", "Estimated from list prices."),
-            ])
-            st.dataframe(grows, use_container_width=True)
+        if kb == "graph_kb":
+            st.subheader("Graph demo question set: Hybrid RAG vs GraphRAG (retrieval only, free)")
+            st.caption("`graph` questions are built so the answer lives in a document that shares almost no words with the question and is only reachable "
+                       "by following an identifier (article id, ticket id, part number). `control` questions should work in both; `abstain` must be refused by both. "
+                       "The golden set and comparison table below belong to the support vault and are hidden for this knowledge base.")
+            if st.button("Run the question set", key="run_kb_questions"):
+                cfg = current_config()
+                st.session_state["kb_eval"] = (lambda rows: (rows, kb_summarize(rows)))(evaluate_questions(
+                    get_base_retriever("graph_kb").with_config(cfg), get_graph_retriever("graph_kb").with_config(cfg, current_graph_config())))
+            if "kb_eval" in st.session_state:
+                rows_kb, sum_kb = st.session_state["kb_eval"]
+                _metric_row([
+                    ("Graph questions: hybrid found", f"{sum_kb['hybrid_found']}/{sum_kb['graph_questions']}", "text", "Expected source in the top k."),
+                    ("Graph questions: GraphRAG found", f"{sum_kb['graph_found']}/{sum_kb['graph_questions']}", "text", "Expected source in the top k."),
+                    ("Found by GraphRAG only", sum_kb["graph_only"], "num", "Hybrid missed, GraphRAG found."),
+                    ("Controls ok in both", f"{sum_kb['controls_both_ok']}/{sum_kb['controls']}", "text", "Control and abstain questions answered correctly by both."),
+                ])
+                st.dataframe([{"id": r["id"], "kind": r["kind"], "question": r["question"], "expected": ", ".join(r["expected"]) or "(abstain)",
+                               "hybrid": "abstained" if r["kind"] == "abstain" and r["hybrid_ok"] else (f"rank {r['hybrid_rank']}" if r["hybrid_rank"] else "miss"),
+                               "graphrag": "abstained" if r["kind"] == "abstain" and r["graph_ok"] else (f"rank {r['graph_rank']}" if r["graph_rank"] else "miss"),
+                               "outcome": r["outcome"], "hops": "; ".join(f"{h['code']}" for h in r["graph_hops"])} for r in rows_kb],
+                             use_container_width=True, hide_index=True)
+                with st.expander("What each pipeline returned"):
+                    for r in rows_kb:
+                        st.markdown(f"**{r['id']}** {r['question']}")
+                        st.write("Hybrid:", ", ".join(r["hybrid_top"]) or "abstained")
+                        st.write("GraphRAG:", ", ".join(f"{c} [{'; '.join(v)}]" for c, v in r["graph_top"]) or "abstained")
 
-        # ---- version comparison --------------------------------------------------------------------------------
-        st.subheader("Version comparison: Hybrid RAG (v1) vs GraphRAG (v2)")
-        st.caption("One table for both versions on the same 10 questions and the same settings. A verdict needs a gap of at least one item "
-                   "(0.1) or 10% on speed and cost; otherwise it is a tie. The LLM run fills the faithfulness and cost rows (about 16 calls).")
-        k1, k2 = st.columns(2)
-        run_cmp = k1.button("Run retrieval comparison (free)", key="run_compare")
-        run_cmp_llm = k2.button("Run full comparison with LLM (about 16 calls, uses credit)", key="run_compare_llm")
-        if run_cmp or run_cmp_llm:
-            v1r, v2r = evaluation_retriever("v1"), evaluation_retriever("v2")
-            with st.spinner("Measuring both pipelines..."):
-                r1, r2 = measure_retrieval(v1r, golden, repeats=3), measure_retrieval(v2r, golden, repeats=3)
-                gen1 = gen2 = None
-                if run_cmp_llm:
-                    chain = build_default_chain()
-                    gen1, gen2 = measure_generation(v1r, chain, golden), measure_generation(v2r, chain, golden)
-            rows_ = build_rows(r1, r2, gen1, gen2)
-            pq = per_question(r1, r2, gen1, gen2)
-            st.session_state["compare_result"] = (rows_, pq, make_meta(v1r.hybrid if hasattr(v1r, "hybrid") else v1r, v2r, golden))
-        if "compare_result" in st.session_state:
-            rows_, pq, meta_ = st.session_state["compare_result"]
-            for section in dict.fromkeys(r["section"] for r in rows_):
-                st.markdown(f"**{section}**")
-                st.dataframe([{"Metric": r["metric"], "What it measures": r["what"], "Type": r["type"],
-                               "Hybrid (v1)": "n/a" if r["v1"] is None else r["v1"], "GraphRAG (v2)": "n/a" if r["v2"] is None else r["v2"],
-                               "Delta": "n/a" if r["delta"] is None else r["delta"], "Verdict": r["verdict"]}
-                              for r in rows_ if r["section"] == section], use_container_width=True, hide_index=True)
-            st.markdown("**Per question**")
-            st.dataframe(pq, use_container_width=True, hide_index=True)
-            d1, d2 = st.columns(2)
-            d1.download_button("Download CSV", to_csv(rows_), "comparison.csv", "text/csv", key="dl_csv")
-            d2.download_button("Download Markdown", to_markdown(rows_, pq, meta_), "comparison.md", "text/markdown", key="dl_md")
+        if kb == "vault":
+            # ---- golden set ----------------------------------------------------------------------------------------
+            st.subheader(f"Golden-set evaluation, {PIPE_LABEL[obs]} (labelled metrics)")
+            st.caption("Recall, precision and MRR need ground truth, so they are measured on the 10-item golden set using the "
+                       "retrieval settings above. Change a slider and re-run to see its effect. Deltas are against the saved baseline of the selected pipeline.")
+            b1, b2 = st.columns(2)
+            run_ret = b1.button("Run golden set (retrieval only, free)", key="run_golden")
+            run_llm = b2.button("Run golden set with LLM (about 10 calls, uses credit)", key="run_golden_llm")
+            golden = load_golden()
+            if run_ret:
+                m, items = evaluate(evaluation_retriever(obs), golden)
+                st.session_state[K("golden_retrieval", obs)] = (m, [
+                    {"id": it.id, "result": ("xfail" if not it.passed else "XPASS") if it.known_failure else
+                     ("pass" if it.passed else "FAIL"), "abstained": it.abstained, "rank_of_expected": it.rank_of_expected,
+                     "top_docs": ", ".join(it.returned_doc_ids[:2]), "question": it.question} for it in items])
+            if run_llm:
+                with st.spinner("Calling the LLM for each golden question..."):
+                    st.session_state[K("golden_llm", obs)] = evaluate_generation(
+                        evaluation_retriever(obs), golden, build_default_chain(), max_tokens=st.session_state.get("max_tokens", 400))
+            if K("golden_retrieval", obs) in st.session_state:
+                m, rows = st.session_state[K("golden_retrieval", obs)]
+                bp = baseline_path_for("v1" if obs == "v1" else "v2")
+                _golden_grid(m, json.loads(bp.read_text()) if bp.exists() else None)
+                st.dataframe(rows, use_container_width=True)
+            if K("golden_llm", obs) in st.session_state:
+                gm, grows = st.session_state[K("golden_llm", obs)]
+                st.markdown("**Generation quality on the golden set (LLM answers)**")
+                _metric_row([
+                    ("Decision accuracy", gm["decision_accuracy"], "pct", "Answered or escalated as the golden set expects."),
+                    ("Groundedness", gm["groundedness_avg"], "pct", ""),
+                    ("Citation accuracy", gm["citation_accuracy_avg"], "pct", ""),
+                    ("Faithful rate", gm["faithful_rate"], "pct", ""),
+                    ("Hallucination rate", gm["hallucination_rate"], "pct", "Proxy, not a verdict."),
+                ])
+                _metric_row([
+                    ("Fallback rate", gm["fallback_rate"], "pct", ""),
+                    ("Latency P95", gm["latency_p95_ms"], "ms", ""),
+                    ("Cost (est.)", gm["cost_usd"], "usd", "Estimated from list prices."),
+                ])
+                st.dataframe(grows, use_container_width=True)
+
+            # ---- version comparison --------------------------------------------------------------------------------
+            st.subheader("Version comparison: Hybrid RAG (v1) vs GraphRAG (v2)")
+            st.caption("One table for both versions on the same 10 questions and the same settings. A verdict needs a gap of at least one item "
+                       "(0.1) or 10% on speed and cost; otherwise it is a tie. The LLM run fills the faithfulness and cost rows (about 16 calls).")
+            k1, k2 = st.columns(2)
+            run_cmp = k1.button("Run retrieval comparison (free)", key="run_compare")
+            run_cmp_llm = k2.button("Run full comparison with LLM (about 16 calls, uses credit)", key="run_compare_llm")
+            if run_cmp or run_cmp_llm:
+                v1r, v2r = evaluation_retriever("v1"), evaluation_retriever("v2")
+                with st.spinner("Measuring both pipelines..."):
+                    r1, r2 = measure_retrieval(v1r, golden, repeats=3), measure_retrieval(v2r, golden, repeats=3)
+                    gen1 = gen2 = None
+                    if run_cmp_llm:
+                        chain = build_default_chain()
+                        gen1, gen2 = measure_generation(v1r, chain, golden), measure_generation(v2r, chain, golden)
+                rows_ = build_rows(r1, r2, gen1, gen2)
+                pq = per_question(r1, r2, gen1, gen2)
+                st.session_state["compare_result"] = (rows_, pq, make_meta(v1r.hybrid if hasattr(v1r, "hybrid") else v1r, v2r, golden))
+            if "compare_result" in st.session_state:
+                rows_, pq, meta_ = st.session_state["compare_result"]
+                for section in dict.fromkeys(r["section"] for r in rows_):
+                    st.markdown(f"**{section}**")
+                    st.dataframe([{"Metric": r["metric"], "What it measures": r["what"], "Type": r["type"],
+                                   "Hybrid (v1)": "n/a" if r["v1"] is None else r["v1"], "GraphRAG (v2)": "n/a" if r["v2"] is None else r["v2"],
+                                   "Delta": "n/a" if r["delta"] is None else r["delta"], "Verdict": r["verdict"]}
+                                  for r in rows_ if r["section"] == section], use_container_width=True, hide_index=True)
+                st.markdown("**Per question**")
+                st.dataframe(pq, use_container_width=True, hide_index=True)
+                d1, d2 = st.columns(2)
+                d1.download_button("Download CSV", to_csv(rows_), "comparison.csv", "text/csv", key="dl_csv")
+                d2.download_button("Download Markdown", to_markdown(rows_, pq, meta_), "comparison.md", "text/markdown", key="dl_md")
 
         with st.expander("What these metrics mean (and what they cannot tell you)"):
             st.markdown(
@@ -489,7 +540,7 @@ def render_chat(pipe: str) -> None:
 
     def _suggestion_buttons() -> None:
         cols = st.columns(4)
-        for i, text in enumerate(SUGGESTIONS):
+        for i, text in enumerate(suggestions_for(current_kb())):
             cols[i % 4].button(text, key=f"{'v2sugg' if is_v2 else 'suggest'}_{i}", on_click=_ask, args=(text,), use_container_width=True)
 
     if st.session_state[K("messages", pipe)]:

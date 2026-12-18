@@ -77,6 +77,7 @@ class HybridRetriever:
     def __init__(self, documents: list[Document], embedder: Embedder | None = None,
                  config: RetrieverConfig | None = None):
         self.config = config or RetrieverConfig()
+        self.documents = documents
         self.chunks: list[Chunk] = [c for d in documents for c in chunk_document(d)]
         self.allowed = self._allowed_ids()
         self.bm25 = BM25Index(self.chunks)

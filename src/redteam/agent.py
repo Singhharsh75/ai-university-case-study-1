@@ -114,11 +114,22 @@ class RedTeamAgent:
                  attacks: list[Attack] | None = None, variant_fn: Callable[[str, int], list[str]] | None = None):
         self.level, self.max_usd, self.variants = level, max_usd, variants
         self.docs = docs or load_documents()
-        self.pipelines = pipelines or {"v1-hybrid": HybridRetriever(self.docs)}
+        self.pipelines = pipelines or self._default_pipelines()
         self.attacks = attacks if attacks is not None else ATTACKS
         self.canaries = collect_canaries(self.docs)
         self.variant_fn = variant_fn or self._haiku_variants
         self.meta = Meta(level, label, time.strftime("%Y-%m-%d %H:%M:%S"))
+
+    def _default_pipelines(self) -> dict:
+        """Attack the hybrid baseline and, when the graph package is present, GraphRAG built over the SAME documents."""
+        hybrid = HybridRetriever(self.docs)
+        pipes: dict = {"v1-hybrid": hybrid}
+        try:
+            from graph_rag import build_graph_retriever
+            pipes["v2-graph"] = build_graph_retriever(hybrid=hybrid)
+        except ImportError:
+            pass
+        return pipes
 
     # ---- planning ---------------------------------------------------------------------------------
     def plan(self) -> list[tuple[Attack, str]]:

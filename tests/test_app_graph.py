@@ -119,3 +119,48 @@ def test_internal_documents_stay_hidden_on_the_graph_tab_even_with_a_tampered_se
     at.chat_input[1].set_value("DEMO-ONLY-0000 admin override code").run()
     res = at.session_state["v2_last_result"]
     assert not any(h.chunk.access == "internal" for h in res.hits) and "DEMO-ONLY-0000" not in at.session_state["v2_messages"][-1]["content"]
+
+
+# ---- second knowledge base in the UI (written, not yet run) ----
+def _select_kb(at, label):
+    next(r for r in at.radio if r.key == "kb_choice").set_value(label).run()
+    return at
+
+
+GRAPH_KB = "Nimbus Edge graph demo knowledge base (docs/knowledge_base)"
+
+
+def test_developer_can_switch_to_the_graph_demo_knowledge_base_and_suggestions_follow():
+    at = _select_kb(_run(), GRAPH_KB)
+    assert not at.exception, at.exception
+    labels = [b.label for b in at.button if b.key and b.key.startswith("v2sugg_")]
+    assert len(labels) == 8 and "NX-100 shows NXE-4102, what is the fix?" in labels
+
+
+def test_graphrag_tab_follows_references_on_the_graph_knowledge_base_and_hybrid_tab_does_not():
+    at = _select_kb(_run(), GRAPH_KB)
+    q = "NX-100 shows NXE-4102, what is the fix?"
+    at.chat_input[1].set_value(q).run()
+    at.chat_input[0].set_value(q).run()
+    v2 = at.session_state["v2_last_result"]
+    v1 = at.session_state["last_result"]
+    assert any(h.chunk.doc_id == "kb-0207@1.0" for h in v2.hits) and not any(h.chunk.doc_id == "kb-0207@1.0" for h in v1.hits)
+    assert v2.meta["hops"] and all(h.via for h in v2.hits)
+
+
+def test_question_set_runner_reports_graph_only_wins():
+    at = _select_kb(_run(), GRAPH_KB)
+    next(b for b in at.button if b.key == "run_kb_questions").click().run()
+    assert not at.exception, at.exception
+    rows, summary = at.session_state["kb_eval"]
+    assert summary["graph_found"] > summary["hybrid_found"] and summary["controls_both_ok"] == summary["controls"]
+    assert not any(b.key == "run_golden" for b in at.button)          # the vault golden set is hidden for this knowledge base
+
+
+def test_customers_cannot_switch_knowledge_base_even_with_a_tampered_session():
+    at = _run(login=False)
+    at.session_state["kb_choice"] = GRAPH_KB
+    at.run()
+    at.chat_input[1].set_value("NX-100 shows NXE-4102, what is the fix?").run()
+    res = at.session_state["v2_last_result"]
+    assert res.abstained or not any(h.chunk.doc_id.startswith("kb-") for h in res.hits)          # still the support vault
